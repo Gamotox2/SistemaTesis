@@ -1,0 +1,253 @@
+@model SistemaTesis.Models.ViewModels.LoginViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Iniciar Sesión - SistemaTesis";
+}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="icon" type="image/png" href="~/images/logo_informatica.png" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <style>
+        :root {
+            --brand-primary: #0F294A;
+            --brand-secondary: #1B3B6F;
+            --brand-accent: #D99B26;
+            --bg-gradient-start: #09192E;
+            --bg-gradient-end: #1B3B6F;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, #0F294A 50%, var(--bg-gradient-end) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding: 1.5rem;
+            margin: 0;
+        }
+
+        .login-wrapper {
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .login-card {
+            background: #ffffff;
+            border-radius: 1rem;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            overflow: hidden;
+            transition: transform 0.2s ease;
+        }
+
+        .login-header {
+            background: linear-gradient(135deg, #09192E, #0F294A 60%, #1B3B6F);
+            color: #ffffff;
+            padding: 1.85rem 1.5rem 1.6rem;
+            text-align: center;
+            border-bottom: 2px solid var(--brand-accent);
+        }
+
+        .brand-logo-container {
+            width: 96px;
+            height: 96px;
+            background: #ffffff;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 6px;
+            margin-bottom: 0.85rem;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+            border: 3px solid rgba(255, 255, 255, 0.9);
+        }
+
+        .brand-logo-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .login-body {
+            padding: 2rem 2rem 2.25rem;
+        }
+
+        .form-floating > .form-control:focus ~ label {
+            color: var(--brand-secondary);
+        }
+
+        .input-group-text {
+            background-color: #f8fafc;
+            border-color: #cbd5e1;
+            color: #64748b;
+        }
+
+        .form-control {
+            border-color: #cbd5e1;
+        }
+
+        .form-control:focus {
+            border-color: var(--brand-secondary);
+            box-shadow: 0 0 0 0.25rem rgba(21, 101, 192, 0.18);
+        }
+
+        .btn-login {
+            background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-secondary) 100%);
+            border: 1px solid var(--brand-secondary);
+            color: #ffffff;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn-login:hover {
+            background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary) 100%);
+            border-color: var(--brand-accent);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(15, 41, 74, 0.35);
+            transform: translateY(-1px);
+        }
+
+        .institution-footer {
+            margin-top: 1.25rem;
+            text-align: center;
+            color: #cbd5e1;
+            font-size: 0.8rem;
+        }
+
+        .toggle-password {
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-wrapper">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="brand-logo-container">
+                    <img src="~/images/logo_informatica.png" alt="Logo Escuela Profesional de Informática - UNT" class="brand-logo-img" />
+                </div>
+                <h1 class="h4 fw-bold mb-1">SistemaTesis</h1>
+                <p class="small mb-0 opacity-75">Universidad Nacional de Trujillo</p>
+                <p class="small mb-0 fw-semibold">Escuela Profesional de Informática</p>
+            </div>
+
+            <div class="login-body">
+                <h2 class="h5 fw-bold text-dark text-center mb-1">Iniciar Sesión</h2>
+                <p class="small text-muted text-center mb-4">Ingrese sus credenciales institucionales para acceder</p>
+
+                @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+                {
+                    <div class="alert alert-danger d-flex align-items-center py-2 px-3 mb-3 small" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill flex-shrink-0 me-2 fs-5"></i>
+                        <div>
+                            @foreach (var error in ViewData.ModelState[string.Empty]!.Errors)
+                            {
+                                <div>@error.ErrorMessage</div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <form asp-action="Login" method="post" novalidate autocomplete="off">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+                    <!-- Campo Correo -->
+                    <div class="mb-3">
+                        <label asp-for="Correo" class="form-label small fw-semibold text-secondary mb-1">
+                            Correo Electrónico Institucional
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-envelope-at"></i></span>
+                            <input asp-for="Correo"
+                                   type="email"
+                                   class="form-control"
+                                   placeholder="usuario@unitru.edu.pe"
+                                   autofocus
+                                   required />
+                        </div>
+                        <span asp-validation-for="Correo" class="text-danger small mt-1 d-block"></span>
+                    </div>
+
+                    <!-- Campo Contraseña -->
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label small fw-semibold text-secondary mb-1">
+                            Contraseña
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+                            <input asp-for="Password"
+                                   type="password"
+                                   id="inputPassword"
+                                   class="form-control"
+                                   placeholder="••••••••"
+                                   required />
+                            <button class="btn btn-outline-secondary toggle-password"
+                                    type="button"
+                                    id="btnTogglePassword"
+                                    title="Mostrar/ocultar contraseña"
+                                    tabindex="-1">
+                                <i class="bi bi-eye" id="iconoOjo"></i>
+                            </button>
+                        </div>
+                        <span asp-validation-for="Password" class="text-danger small mt-1 d-block"></span>
+                    </div>
+
+                    <!-- Recordarme -->
+                    <div class="form-check mb-4">
+                        <input asp-for="Recordarme" class="form-check-input" type="checkbox" id="checkRecordarme" />
+                        <label class="form-check-label small text-muted user-select-none" for="checkRecordarme">
+                            Mantener sesión iniciada
+                        </label>
+                    </div>
+
+                    <!-- Botón Ingresar -->
+                    <div class="d-grid mb-2">
+                        <button type="submit" class="btn btn-login btn-lg fs-6">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Ingresar al Sistema
+                        </button>
+                    </div>
+                </form>
+
+                <div class="border-top pt-3 mt-3 text-center">
+                    <small class="text-muted d-block">
+                        <i class="bi bi-info-circle me-1"></i>Acceso restringido para personal docente y administrativo.
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="institution-footer">
+            <span>&copy; @DateTime.Now.Year Universidad Nacional de Trujillo &middot; Facultad de Ciencias Físicas y Matemáticas</span>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const btnToggle = document.getElementById('btnTogglePassword');
+            const inputPassword = document.getElementById('inputPassword');
+            const iconoOjo = document.getElementById('iconoOjo');
+
+            if (btnToggle && inputPassword && iconoOjo) {
+                btnToggle.addEventListener('click', function () {
+                    const esPassword = inputPassword.getAttribute('type') === 'password';
+                    inputPassword.setAttribute('type', esPassword ? 'text' : 'password');
+                    iconoOjo.classList.toggle('bi-eye', !esPassword);
+                    iconoOjo.classList.toggle('bi-eye-slash', esPassword);
+                });
+            }
+        });
+    </script>
+</body>
+</html>

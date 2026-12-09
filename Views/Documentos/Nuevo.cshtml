@@ -1,0 +1,1248 @@
+@model SistemaTesis.Models.DTOs.RegistroDocumentoDto
+
+@{
+    int idEditar = ViewBag.IdDocumentoEditar ?? 0;
+    bool esEdicion = idEditar > 0;
+    bool esPrecargaTesis = ViewBag.EsPrecargaTesis ?? false;
+    ViewData["Title"] = esEdicion ? "Editar Documento" : "Nuevo Documento";
+}
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+
+<style>
+    .form-control:focus, .form-select:focus {
+        border-color: #1B3B6F !important;
+        box-shadow: 0 0 0 0.25rem rgba(27, 59, 111, 0.16) !important;
+    }
+    .select2-container--bootstrap-5.select2-container--focus .select2-selection {
+        border-color: #1B3B6F !important;
+        box-shadow: 0 0 0 0.25rem rgba(27, 59, 111, 0.16) !important;
+    }
+    /* Borde rojo explícito para Select2 cuando falta asignar docente o hay duplicados */
+    .select2-container.is-invalid .select2-selection,
+    select.is-invalid + .select2-container .select2-selection {
+        border-color: #DC2626 !important;
+        box-shadow: 0 0 0 0.25rem rgba(220, 38, 38, 0.16) !important;
+    }
+    .form-section-card:focus-within {
+        border-color: #1B3B6F !important;
+        box-shadow: 0 4px 18px rgba(15, 41, 74, 0.12) !important;
+    }
+    .alumno-row {
+        transition: all 0.2s ease;
+        border-radius: 0.45rem;
+        padding: 0.45rem 0.65rem;
+        background-color: #F8FAFC;
+        border: 1px solid #E2E8F0;
+    }
+    .alumno-row.fila-activa {
+        background-color: #EBF2FA;
+        border-left: 4px solid #1B3B6F;
+    }
+    .req::after {
+        content: ' *';
+        color: #DC2626;
+        font-weight: bold;
+    }
+    .btn-loading {
+        pointer-events: none;
+        opacity: 0.85;
+    }
+    .btn-eliminar-alumno {
+        border-radius: 0.4rem !important;
+        padding: 0.38rem 0.7rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        white-space: nowrap;
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <!-- CABECERA -->
+    <div class="page-header flex-wrap align-items-center mb-3">
+        <div>
+            <div class="page-eyebrow">
+                <i class="bi bi-file-earmark-diff text-primary"></i> Módulo de Registro
+            </div>
+            <h1 class="page-title d-flex align-items-center flex-wrap gap-2">
+                <span>@(esEdicion ? "Editar Documento" : "Registro de Documento / Tesis")</span>
+                @if (esEdicion)
+                {
+                    <span class="badge bg-warning text-dark fs-6 font-monospace">Modo Edición</span>
+                }
+                else if (esPrecargaTesis)
+                {
+                    <span class="badge bg-success fs-6">
+                        @(Model.IdTipoTramite == 1 ? "Nueva Resolución de Asesor (Tesis Existente)" : "Nueva Resolución de Jurado (Tesis Existente)")
+                    </span>
+                }
+            </h1>
+            <p class="page-subtitle">
+                Complete las 4 secciones del formulario. Todos los campos marcados con (*) son obligatorios.
+            </p>
+        </div>
+
+        <div class="page-actions no-print">
+            <button type="button" class="btn btn-outline-info btn-sm" id="btnVerAtajos" tabindex="-1" title="Ver atajos de teclado (F1 o Shift + ?)">
+                <i class="bi bi-keyboard"></i>
+                <span>Atajos (F1)</span>
+            </button>
+            <a href="@(ViewBag.ReturnUrl ?? Url.Action("Index", "Documentos"))" class="btn btn-outline-secondary btn-sm" id="btnVolver" tabindex="-1">
+                <i class="bi bi-arrow-left"></i>
+                <span>Volver</span>
+            </a>
+        </div>
+    </div>
+
+    @if ((esEdicion || esPrecargaTesis) && ViewBag.ResolucionesHermanas != null)
+    {
+        bool tieneAsesor = false;
+        bool tieneJurado = false;
+        foreach (var r in ViewBag.ResolucionesHermanas)
+        {
+            if (r.IdTipoTramite == 1) tieneAsesor = true;
+            if (r.IdTipoTramite == 2) tieneJurado = true;
+        }
+
+        int? tipoTramiteSiguiente = null;
+        string textoBotonNuevaRes = "+ Nueva resolución para esta tesis";
+        if (tieneJurado && !tieneAsesor)
+        {
+            tipoTramiteSiguiente = 1;
+            textoBotonNuevaRes = "+ Registrar Res. de Asesor";
+        }
+        else if (tieneAsesor && !tieneJurado)
+        {
+            tipoTramiteSiguiente = 2;
+            textoBotonNuevaRes = "+ Registrar Res. de Jurado";
+        }
+
+        <div class="card shadow-sm p-3 mb-3 border-start border-4 border-info">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="small text-dark">
+                    <i class="bi bi-files text-primary me-1 fs-6"></i>
+                    <strong>Resoluciones asociadas a esta tesis:</strong>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var res in ViewBag.ResolucionesHermanas)
+                    {
+                        bool actual = esEdicion && res.IdDocumento == idEditar;
+                        <a asp-action="Nuevo"
+                           asp-route-id="@res.IdDocumento"
+                           asp-route-returnUrl="@ViewBag.ReturnUrl"
+                           class="btn btn-sm @(actual ? "btn-primary fw-bold" : "btn-outline-primary")">
+                            @res.Tramite: @res.NumeroResolucion
+                        </a>
+                    }
+                    @if (esEdicion)
+                    {
+                        <a asp-action="Nuevo"
+                           asp-route-tituloPrecarga="@Model.TituloTesis"
+                           asp-route-tipoTramitePrecarga="@tipoTramiteSiguiente"
+                           asp-route-returnUrl="@ViewBag.ReturnUrl"
+                           class="btn btn-sm btn-success fw-bold">
+                            <i class="bi bi-plus-circle me-1"></i>@textoBotonNuevaRes
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- BANNER DE BORRADOR ENCONTRADO EN LOCALSTORAGE -->
+    <div id="bannerBorrador" class="alert alert-info alert-dismissible fade show d-none mb-3 shadow-sm border-start border-4 border-info" role="alert">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-magic me-2 fs-5 text-primary"></i>
+                <div>
+                    <strong>Borrador recuperable:</strong> Se detectaron datos no guardados de una sesión anterior.
+                </div>
+            </div>
+            <div>
+                <button type="button" class="btn btn-sm btn-primary me-1" id="btnRestaurarBorrador">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Restaurar Borrador
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnDescartarBorrador">
+                    Descartar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-3 shadow-sm border-start border-4 border-danger" role="alert">
+            <h6 class="alert-heading fw-bold mb-2">
+                <i class="bi bi-exclamation-octagon-fill me-2"></i>Por favor verifique los siguientes errores:
+            </h6>
+            <div asp-validation-summary="All" class="mb-0 small"></div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Toast Notification Local -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1055;">
+        <div id="toastAlerta" class="toast align-items-center text-bg-danger border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body fw-bold">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i><span id="toastMsg"></span>
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <form asp-action="GuardarDocumento" method="post" id="formDocumento" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+        @if (esEdicion)
+        {
+            <input type="hidden" asp-for="IdDocumento" />
+        }
+
+        <!-- 1. DATOS DE LA RESOLUCIÓN -->
+        <div class="form-section-card shadow-sm border-start border-4 border-primary">
+            <div class="form-section-header">
+                <h3>
+                    <span class="section-number">1</span>
+                    Datos de la Resolución y Modalidad
+                </h3>
+                <div class="small fw-bold text-muted">
+                    Formato generado: <span id="badgePreviaResolucion" class="badge bg-primary fs-6 font-monospace">--</span>
+                </div>
+            </div>
+            <div class="form-section-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <label asp-for="IdTipoResolucion" class="form-label req">Tipo Resolución</label>
+                        <select asp-for="IdTipoResolucion" class="form-select" id="IdTipoResolucion">
+                            <option value="1">Resolución Directoral (EPInf)</option>
+                            <option value="2">Resolución de Decanato (FCFYM-Dec.)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="IdTipoTramite" class="form-label req">Tipo Trámite</label>
+                        <select asp-for="IdTipoTramite" class="form-select" id="IdTipoTramite">
+                            <option value="1">Nombramiento de Asesor</option>
+                            <option value="2">Nombramiento de Jurado</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="NumeroResolucion" class="form-label req">Nº Resolución</label>
+                        <input asp-for="NumeroResolucion" class="form-control" placeholder="Ej. 7, 20 o 163" id="NumeroResolucion" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="FechaEmision" class="form-label req">Fecha Emisión</label>
+                        <input asp-for="FechaEmision" type="date" class="form-control sin-tab-icono" id="FechaEmision" required />
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="IdModalidad" class="form-label req">Modalidad</label>
+                        <select asp-for="IdModalidad" class="form-select" id="IdModalidad">
+                            <option value="1">Tesis</option>
+                            <option value="2">Tesina / Examen de Suficiencia</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="IdSede" class="form-label req">Sede</label>
+                        <select asp-for="IdSede" class="form-select" id="IdSede">
+                            <option value="1">Trujillo</option>
+                            <option value="2">Valle Jequetepeque</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. INFORMACIÓN DE LA TESIS Y SUSTENTACIÓN -->
+        <div class="form-section-card shadow-sm border-start border-4 border-info">
+            <div class="form-section-header">
+                <h3>
+                    <span class="section-number" style="background: #0284C7;">2</span>
+                    Información de la Tesis y Sustentación
+                </h3>
+                <span id="badgeEstadoBorrador" class="badge bg-light text-muted border d-none small">
+                    <i class="bi bi-cloud-check me-1 text-success"></i>Borrador guardado
+                </span>
+            </div>
+            <div class="form-section-body">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label asp-for="TituloTesis" class="form-label req">Título de la Tesis</label>
+                        @if (esEdicion)
+                        {
+                            <input asp-for="TituloTesis" class="form-control text-uppercase" placeholder="Ingrese el título completo de la tesis..." id="TituloTesis" autofocus required autocomplete="off" />
+                        }
+                        else
+                        {
+                            <input asp-for="TituloTesis" class="form-control text-uppercase" placeholder="Ingrese el título completo o busque uno existente para autocompletar..." id="TituloTesis" autofocus required list="listaTesisExistentes" autocomplete="off" />
+                            <datalist id="listaTesisExistentes"></datalist>
+
+                            <!-- PANEL DE ACCIÓN CUANDO SE DETECTA UNA TESIS EXISTENTE -->
+                            <div id="panelTesisDetectada" class="alert alert-primary border border-primary mt-2 mb-0 d-none shadow-sm">
+                                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+                                    <div>
+                                        <div class="fw-bold mb-1">
+                                            <i class="bi bi-journal-check me-1"></i>Tesis existente detectada en el sistema
+                                        </div>
+                                        <div class="small" id="detalleTesisDetectada"></div>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2" id="accionesTesisDetectada"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="EstadoSustentacion" class="form-label req">¿Está Sustentado?</label>
+                        <select asp-for="EstadoSustentacion" class="form-select" id="EstadoSustentacion">
+                            <option value="N/D">N/D (No definido)</option>
+                            <option value="Sustentada">Sustentada</option>
+                            <option value="Pendiente">Pendiente</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaSustentacion" class="form-label">Fecha de Sustentación</label>
+                        <input asp-for="FechaSustentacion" type="date" class="form-control sin-tab-icono" id="FechaSustentacion" />
+                        <div class="invalid-feedback">La fecha de sustentación no puede ser anterior a la fecha de emisión.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. ESTUDIANTES TESISTAS -->
+        <div class="form-section-card shadow-sm border-start border-4 border-success">
+            <div class="form-section-header">
+                <h3>
+                    <span class="section-number" style="background: #16A34A;">3</span>
+                    Estudiantes Tesistas
+                </h3>
+                <button type="button" class="btn btn-sm btn-outline-success fw-bold" id="btnAgregarAlumno" tabindex="-1">
+                    <i class="bi bi-plus-circle me-1"></i>Agregar Alumno
+                </button>
+            </div>
+            <div class="form-section-body" id="contenedorAlumnos">
+                @if (Model.Estudiantes != null && Model.Estudiantes.Any())
+                {
+                    for (int i = 0; i < Model.Estudiantes.Count; i++)
+                    {
+                        <div class="row g-2 align-items-center mb-2 alumno-row">
+                            <input type="hidden" name="Estudiantes[@i].IdEstudiante" value="@Model.Estudiantes[i].IdEstudiante" />
+                            <div class="col-md-5">
+                                <label class="form-label small mb-1 req">Apellidos</label>
+                                <input type="text" name="Estudiantes[@i].Apellidos" value="@Model.Estudiantes[i].Apellidos" class="form-control alumno-apellidos text-uppercase" placeholder="Apellidos completos" required />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small mb-1 req">Nombres</label>
+                                <input type="text" name="Estudiantes[@i].Nombres" value="@Model.Estudiantes[i].Nombres" class="form-control alumno-nombres text-uppercase" placeholder="Nombres completos" required />
+                            </div>
+                            <div class="col-md-2 text-end pt-3">
+                                <button type="button" class="btn btn-outline-danger btn-eliminar-alumno" tabindex="-1" title="Quitar estudiante de la lista">
+                                    <i class="bi bi-trash"></i>Quitar
+                                </button>
+                            </div>
+                            <div class="col-12 estado-estudiante-bd d-none"></div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="row g-2 align-items-center mb-2 alumno-row">
+                        <input type="hidden" name="Estudiantes[0].IdEstudiante" value="0" />
+                        <div class="col-md-5">
+                            <label class="form-label small mb-1 req">Apellidos</label>
+                            <input type="text" name="Estudiantes[0].Apellidos" class="form-control alumno-apellidos text-uppercase" placeholder="Apellidos completos" required />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small mb-1 req">Nombres</label>
+                            <input type="text" name="Estudiantes[0].Nombres" class="form-control alumno-nombres text-uppercase" placeholder="Nombres completos" required />
+                        </div>
+                        <div class="col-md-2 text-end pt-3">
+                            <button type="button" class="btn btn-outline-danger btn-eliminar-alumno" tabindex="-1" title="Quitar estudiante de la lista">
+                                <i class="bi bi-trash"></i>Quitar
+                            </button>
+                        </div>
+                        <div class="col-12 estado-estudiante-bd d-none"></div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- 4. JURADO Y ASESOR -->
+        <div class="form-section-card shadow-sm border-start border-4 border-warning">
+            <div class="form-section-header">
+                <h3>
+                    <span class="section-number" style="background: #D99B26;">4</span>
+                    Jurado y Asesor (Docentes y Cargos)
+                </h3>
+                
+                <div class="d-flex align-items-center gap-3">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalCrearDocente" tabindex="-1">
+                        <i class="bi bi-person-plus me-1"></i>Nuevo Docente
+                    </button>
+                    <div class="form-check form-switch mb-0" id="wrapperSwitchVocalAsesor">
+                        <input class="form-check-input" type="checkbox" asp-for="AsesorEsVocalPre2024" id="AsesorEsVocalPre2024" tabindex="-1">
+                        <label class="form-check-label small fw-bold text-dark" for="AsesorEsVocalPre2024">Vocal = Asesor</label>
+                    </div>
+                </div>
+            </div>
+            <div class="form-section-body">
+                <div class="alert alert-warning py-2 small d-none" id="alertaPre2024">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Modalidad activa: El <strong>Vocal</strong> asume automáticamente la función de <strong>Asesor</strong>.
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6" id="wrapperAsesor">
+                        <label asp-for="IdDocenteAsesor" class="form-label req">Asesor</label>
+                        <select asp-for="IdDocenteAsesor" class="form-select select2-docente" id="IdDocenteAsesor">
+                            @if (Model.IdDocenteAsesor.HasValue) { <option value="@Model.IdDocenteAsesor.Value" selected>Cargando...</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6" id="wrapperPresidente">
+                        <label asp-for="IdDocentePresidente" class="form-label req">Presidente del Jurado</label>
+                        <select asp-for="IdDocentePresidente" class="form-select select2-docente" id="IdDocentePresidente">
+                            @if (Model.IdDocentePresidente.HasValue) { <option value="@Model.IdDocentePresidente.Value" selected>Cargando...</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6" id="wrapperSecretario">
+                        <label asp-for="IdDocenteSecretario" class="form-label req">Secretario del Jurado</label>
+                        <select asp-for="IdDocenteSecretario" class="form-select select2-docente" id="IdDocenteSecretario">
+                            @if (Model.IdDocenteSecretario.HasValue) { <option value="@Model.IdDocenteSecretario.Value" selected>Cargando...</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6" id="wrapperVocal">
+                        <label asp-for="IdDocenteVocal" class="form-label req">Vocal del Jurado</label>
+                        <select asp-for="IdDocenteVocal" class="form-select select2-docente" id="IdDocenteVocal">
+                            @if (Model.IdDocenteVocal.HasValue) { <option value="@Model.IdDocenteVocal.Value" selected>Cargando...</option> }
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ACCIONES DEL FORMULARIO -->
+        <div class="d-flex justify-content-end gap-2 mb-4">
+            <a href="@(ViewBag.ReturnUrl ?? Url.Action("Index", "Documentos"))" class="btn btn-outline-secondary px-4" tabindex="-1">Cancelar</a>
+            <button type="submit" class="btn btn-primary px-4 fw-bold" id="btnGuardar">
+                <i class="bi bi-save me-1"></i>@(esEdicion ? "Actualizar Documento" : "Guardar Documento") <span class="small opacity-75 ms-1">(Ctrl + Enter)</span>
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- MODAL PARA CREAR DOCENTE AL VUELO VIA AJAX -->
+<div class="modal fade" id="modalCrearDocente" tabindex="-1" aria-labelledby="modalCrearDocenteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: var(--st-radius);">
+            <div class="modal-header bg-light py-3 border-bottom">
+                <h6 class="modal-title text-primary fw-bold mb-0" id="modalCrearDocenteLabel">
+                    <i class="bi bi-person-plus-fill me-2"></i>Registrar Nuevo Docente
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label req">Apellidos</label>
+                    <input type="text" id="modalDocenteApellidos" class="form-control text-uppercase" placeholder="Apellidos del docente..." />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label req">Nombres</label>
+                    <input type="text" id="modalDocenteNombres" class="form-control" placeholder="Nombres del docente..." />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Asignar directamente al cargo</label>
+                    <select id="modalDocenteCargoDestino" class="form-select">
+                        <option value="">Automático (primer campo vacío visible)</option>
+                        <option value="IdDocenteAsesor">Asesor</option>
+                        <option value="IdDocentePresidente">Presidente del Jurado</option>
+                        <option value="IdDocenteSecretario">Secretario del Jurado</option>
+                        <option value="IdDocenteVocal">Vocal del Jurado</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer py-2 bg-light border-top">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm fw-bold" id="btnGuardarDocenteAjax">
+                    <i class="bi bi-check-lg me-1"></i>Guardar Docente
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE ATAJOS DE TECLADO (F1 o Shift + ?) -->
+<div class="modal fade" id="modalAtajosTeclado" tabindex="-1" aria-labelledby="modalAtajosTecladoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: var(--st-radius);">
+            <div class="modal-header bg-primary text-white py-3">
+                <h6 class="modal-title fw-bold mb-0" id="modalAtajosTecladoLabel">
+                    <i class="bi bi-keyboard me-2"></i>Atajos de Teclado del Formulario
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <tbody>
+                        <tr>
+                            <td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td>
+                            <td>Guardar o actualizar el documento</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>F1</kbd> o <kbd>Shift</kbd> + <kbd>?</kbd></td>
+                            <td>Abrir / Cerrar esta guía de atajos</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Enter</kbd> en Estudiantes</td>
+                            <td>Saltar de Apellidos a Nombres o crear nuevo tesista</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Esc</kbd></td>
+                            <td>Cerrar ventanas modales emergentes</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        $(document).ready(function () {
+            var formularioModificado = false;
+            var enviandoFormulario = false;
+            var esEdicion = @(esEdicion ? "true" : "false");
+            var esPrecargaTesis = @(esPrecargaTesis ? "true" : "false");
+            var usuarioTocoSwitchVocalAsesor = false;
+            var DRAFT_KEY = "borrador_documento_tesis";
+            var timerBorradorBadge;
+            var titulosSugeridos = {};
+            var ultimoTituloConsultado = "";
+
+            const toastEl = document.getElementById('toastAlerta');
+            const toast = new bootstrap.Toast(toastEl, { delay: 4500 });
+
+            function mostrarAlerta(mensaje, tipo) {
+                $('#toastAlerta')
+                    .removeClass('text-bg-danger text-bg-success text-bg-primary text-bg-warning')
+                    .addClass(tipo || 'text-bg-danger');
+                $('#toastMsg').text(mensaje);
+                toast.show();
+            }
+
+            function escaparHtml(texto) {
+                return $('<div>').text(texto || '').html();
+            }
+
+            // 1. AUTO-GUARDADO DE BORRADOR
+            function guardarBorrador() {
+                if (esEdicion || esPrecargaTesis || enviandoFormulario) return;
+
+                var estudiantes = [];
+                $('#contenedorAlumnos .alumno-row').each(function () {
+                    var ape = $(this).find('.alumno-apellidos').val().trim();
+                    var nom = $(this).find('.alumno-nombres').val().trim();
+                    if (ape || nom) estudiantes.push({ apellidos: ape, nombres: nom });
+                });
+
+                var borrador = {
+                    titulo: $('#TituloTesis').val(),
+                    estadoSustentacion: $('#EstadoSustentacion').val(),
+                    fechaSustentacion: $('#FechaSustentacion').val(),
+                    idTipoResolucion: $('#IdTipoResolucion').val(),
+                    idTipoTramite: $('#IdTipoTramite').val(),
+                    numeroResolucion: $('#NumeroResolucion').val(),
+                    fechaEmision: $('#FechaEmision').val(),
+                    idModalidad: $('#IdModalidad').val(),
+                    idSede: $('#IdSede').val(),
+                    estudiantes: estudiantes,
+                    asesorEsVocal: $('#AsesorEsVocalPre2024').is(':checked'),
+                    docentes: {
+                        asesor: { id: $('#IdDocenteAsesor').val(), text: $('#IdDocenteAsesor option:selected').text() },
+                        presidente: { id: $('#IdDocentePresidente').val(), text: $('#IdDocentePresidente option:selected').text() },
+                        secretario: { id: $('#IdDocenteSecretario').val(), text: $('#IdDocenteSecretario option:selected').text() },
+                        vocal: { id: $('#IdDocenteVocal').val(), text: $('#IdDocenteVocal option:selected').text() }
+                    }
+                };
+
+                localStorage.setItem(DRAFT_KEY, JSON.stringify(borrador));
+                $('#badgeEstadoBorrador').removeClass('d-none');
+                clearTimeout(timerBorradorBadge);
+                timerBorradorBadge = setTimeout(function () { $('#badgeEstadoBorrador').addClass('d-none'); }, 2500);
+            }
+
+            $('#btnRestaurarBorrador').on('click', function () {
+                var data = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+                $('#TituloTesis').val(data.titulo || '');
+                $('#EstadoSustentacion').val(data.estadoSustentacion || 'N/D');
+                $('#FechaSustentacion').val(data.fechaSustentacion || '');
+                $('#IdTipoResolucion').val(data.idTipoResolucion || '1');
+                $('#IdTipoTramite').val(data.idTipoTramite || '1');
+                $('#NumeroResolucion').val(data.numeroResolucion || '');
+                $('#FechaEmision').val(data.fechaEmision || '');
+                $('#IdModalidad').val(data.idModalidad || '1');
+                $('#IdSede').val(data.idSede || '1');
+                $('#AsesorEsVocalPre2024').prop('checked', !!data.asesorEsVocal);
+
+                if (data.docentes) {
+                    if (data.docentes.asesor.id) $('#IdDocenteAsesor').empty().append(new Option(data.docentes.asesor.text, data.docentes.asesor.id, true, true));
+                    if (data.docentes.presidente.id) $('#IdDocentePresidente').empty().append(new Option(data.docentes.presidente.text, data.docentes.presidente.id, true, true));
+                    if (data.docentes.secretario.id) $('#IdDocenteSecretario').empty().append(new Option(data.docentes.secretario.text, data.docentes.secretario.id, true, true));
+                    if (data.docentes.vocal.id) $('#IdDocenteVocal').empty().append(new Option(data.docentes.vocal.text, data.docentes.vocal.id, true, true));
+                }
+
+                if (data.estudiantes && data.estudiantes.length > 0) {
+                    $('#contenedorAlumnos').empty();
+                    data.estudiantes.forEach(function (est, i) {
+                        $('#contenedorAlumnos').append(`
+                            <div class="row g-2 align-items-center mb-2 alumno-row">
+                                <input type="hidden" name="Estudiantes[${i}].IdEstudiante" value="0" />
+                                <div class="col-md-5"><label class="form-label small mb-1 req">Apellidos</label><input type="text" name="Estudiantes[${i}].Apellidos" value="${escaparHtml(est.apellidos)}" class="form-control alumno-apellidos text-uppercase" placeholder="Apellidos completos" required /></div>
+                                <div class="col-md-5"><label class="form-label small mb-1 req">Nombres</label><input type="text" name="Estudiantes[${i}].Nombres" value="${escaparHtml(est.nombres)}" class="form-control alumno-nombres text-uppercase" placeholder="Nombres completos" required /></div>
+                                <div class="col-md-2 text-end pt-3"><button type="button" class="btn btn-outline-danger btn-eliminar-alumno" tabindex="-1" title="Quitar estudiante"><i class="bi bi-trash"></i>Quitar</button></div>
+                                <div class="col-12 estado-estudiante-bd d-none"></div>
+                            </div>`);
+                    });
+                }
+                actualizarPreviaResolucion();
+                evaluarReglasDocentes('Control');
+                $('#bannerBorrador').addClass('d-none');
+                mostrarAlerta("Borrador restaurado correctamente.", "text-bg-success");
+            });
+
+            $('#btnDescartarBorrador').on('click', function () {
+                localStorage.removeItem(DRAFT_KEY);
+                $('#bannerBorrador').addClass('d-none');
+            });
+
+            if (!esEdicion && !esPrecargaTesis && localStorage.getItem(DRAFT_KEY)) $('#bannerBorrador').removeClass('d-none');
+            $('#formDocumento').on('change input', 'input, select', function () { formularioModificado = true; guardarBorrador(); });
+            window.addEventListener('beforeunload', function (e) { if (formularioModificado && !enviandoFormulario) { e.preventDefault(); e.returnValue = ''; }});
+
+            // 2. AUTOCOMPLETADO Y PANEL DE DECISIÓN BIDIRECCIONAL PARA TESIS EXISTENTES
+            if (!esEdicion) {
+                var timerTesis;
+
+                function mostrarOpcionesTesisExistente(tituloExacto) {
+                    if (!tituloExacto || ultimoTituloConsultado === tituloExacto) return;
+                    ultimoTituloConsultado = tituloExacto;
+
+                    $.ajax({
+                        url: '@Url.Action("ObtenerResumenTesisPorTitulo", "Documentos")',
+                        type: 'GET',
+                        data: { titulo: tituloExacto },
+                        success: function (res) {
+                            if (!res || !res.encontrado) {
+                                $('#panelTesisDetectada').addClass('d-none');
+                                return;
+                            }
+
+                            var partesDetalle = [];
+                            if (res.estudiantes && res.estudiantes.length > 0) {
+                                partesDetalle.push(`<strong>Estudiantes:</strong> ${escaparHtml(res.estudiantes.join('; '))}`);
+                            }
+                            if (res.asesor) {
+                                partesDetalle.push(`<strong>Asesor:</strong> ${escaparHtml(res.asesor)}`);
+                            }
+                            if (res.resoluciones && res.resoluciones.length > 0) {
+                                var listaRes = res.resoluciones.map(r => `${escaparHtml(r.tramite)} (${escaparHtml(r.numeroResolucion)})`).join(', ');
+                                partesDetalle.push(`<strong>Resoluciones:</strong> ${listaRes}`);
+                            }
+
+                            $('#detalleTesisDetectada').html(partesDetalle.join(' &nbsp;|&nbsp; '));
+
+                            var urlBase = '@Url.Action("Nuevo", "Documentos")';
+                            var returnUrl = encodeURIComponent('@Html.Raw(ViewBag.ReturnUrl ?? Url.Action("Index", "Documentos"))');
+
+                            var tieneAsesor = res.resoluciones && res.resoluciones.some(r => r.idTipoTramite === 1);
+                            var tieneJurado = res.resoluciones && res.resoluciones.some(r => r.idTipoTramite === 2);
+
+                            var textoBtnNuevo = '+ Nueva resolución para esta tesis';
+                            var paramTipoTramite = '';
+
+                            if (tieneJurado && !tieneAsesor) {
+                                textoBtnNuevo = '+ Registrar Res. de Asesor';
+                                paramTipoTramite = '&tipoTramitePrecarga=1';
+                            } else if (tieneAsesor && !tieneJurado) {
+                                textoBtnNuevo = '+ Registrar Res. de Jurado';
+                                paramTipoTramite = '&tipoTramitePrecarga=2';
+                            }
+
+                            var urlNuevaRes = `${urlBase}?tituloPrecarga=${encodeURIComponent(res.titulo)}${paramTipoTramite}&returnUrl=${returnUrl}`;
+
+                            var botonesHtml = `
+                                <a href="${urlNuevaRes}" class="btn btn-sm btn-success fw-bold btn-navegacion-tesis">
+                                    <i class="bi bi-plus-circle me-1"></i>${textoBtnNuevo}
+                                </a>`;
+
+                            if (res.resoluciones && res.resoluciones.length > 0) {
+                                res.resoluciones.forEach(function (r) {
+                                    var urlEditar = `${urlBase}?id=${r.idDocumento}&returnUrl=${returnUrl}`;
+                                    botonesHtml += `
+                                        <a href="${urlEditar}" class="btn btn-sm btn-outline-primary bg-white btn-navegacion-tesis">
+                                            <i class="bi bi-pencil-square me-1"></i>Editar ${escaparHtml(r.tramite)}: ${escaparHtml(r.numeroResolucion)}
+                                        </a>`;
+                                });
+                            }
+
+                            $('#accionesTesisDetectada').html(botonesHtml);
+                            $('#panelTesisDetectada').removeClass('d-none');
+                        }
+                    });
+                }
+
+                $(document).on('click', '.btn-navegacion-tesis', function () {
+                    enviandoFormulario = true;
+                    localStorage.removeItem(DRAFT_KEY);
+                });
+
+                $('#TituloTesis').on('input change', function () {
+                    var valIngresado = $(this).val().trim().toUpperCase();
+
+                    if (titulosSugeridos[valIngresado]) {
+                        mostrarOpcionesTesisExistente(titulosSugeridos[valIngresado]);
+                        return;
+                    } else {
+                        ultimoTituloConsultado = "";
+                        $('#panelTesisDetectada').addClass('d-none');
+                    }
+
+                    if (valIngresado.length < 3) return;
+
+                    clearTimeout(timerTesis);
+                    timerTesis = setTimeout(function () {
+                        $.ajax({
+                            url: '@Url.Action("BuscarTesis", "Documentos")',
+                            type: 'GET',
+                            data: { term: valIngresado },
+                            success: function (data) {
+                                var $datalist = $('#listaTesisExistentes');
+                                var listHtml = '';
+
+                                if (data && data.length > 0) {
+                                    data.forEach(function (item) {
+                                        var titVal = typeof item === 'string'
+                                            ? item
+                                            : (item.titulo || item.Titulo || '');
+
+                                        if (titVal) {
+                                            var titUpper = titVal.trim().toUpperCase();
+                                            titulosSugeridos[titUpper] = titVal;
+                                            var infoRes = (item.resoluciones && item.resoluciones.length > 0)
+                                                ? item.resoluciones.join(' | ')
+                                                : '';
+                                            listHtml += `<option value="${escaparHtml(titVal)}">${escaparHtml(infoRes)}</option>`;
+                                        }
+                                    });
+                                    $datalist.html(listHtml);
+
+                                    if (titulosSugeridos[valIngresado]) {
+                                        mostrarOpcionesTesisExistente(titulosSugeridos[valIngresado]);
+                                    }
+                                }
+                            }
+                        });
+                    }, 250);
+                });
+            }
+
+            // 3. SINCRONIZACIÓN DE SUSTENTACIÓN Y COHERENCIA DE FECHAS
+            function validarCoherenciaFechasUI() {
+                var fechaEmision = $('#FechaEmision').val();
+                var fechaSust = $('#FechaSustentacion').val();
+                var $inputSust = $('#FechaSustentacion');
+
+                if (fechaEmision && fechaSust && fechaSust < fechaEmision) {
+                    $inputSust.addClass('is-invalid');
+                    return false;
+                }
+                $inputSust.removeClass('is-invalid');
+                return true;
+            }
+
+            $('#FechaSustentacion').on('change', function () {
+                var fechaSust = $(this).val();
+                if (fechaSust) {
+                    $('#EstadoSustentacion').val('Sustentada');
+                }
+                if (!validarCoherenciaFechasUI()) {
+                    mostrarAlerta("La fecha de sustentación no puede ser anterior a la fecha de emisión.");
+                }
+            });
+
+            $('#EstadoSustentacion').on('change', function () {
+                var estado = $(this).val();
+                if (estado === 'N/D' || estado === 'Pendiente') {
+                    $('#FechaSustentacion').val('').removeClass('is-invalid');
+                }
+            });
+
+            $('#FechaEmision').on('change', function () {
+                if (!validarCoherenciaFechasUI()) {
+                    mostrarAlerta("La fecha de sustentación no puede ser anterior a la fecha de emisión.");
+                }
+            });
+
+            // 4. PREVIA EN TIEMPO REAL DEL NÚMERO DE RESOLUCIÓN
+            function actualizarPreviaResolucion() {
+                var num = $('#NumeroResolucion').val().trim();
+                var fecha = $('#FechaEmision').val();
+                var tipo = $('#IdTipoResolucion').val();
+
+                if (!num) {
+                    $('#badgePreviaResolucion').text('--').removeClass('bg-success').addClass('bg-primary');
+                    return;
+                }
+
+                var previa = num;
+                if (/^\d+$/.test(num)) {
+                    var anio = fecha ? fecha.substring(0, 4) : new Date().getFullYear();
+                    var numPadded = (num.replace(/^0+/, '') || '0').padStart(3, '0');
+                    previa = (tipo === "1") ? `${numPadded}-${anio}-EPInf` : `${numPadded}-${anio}/FCFYM-Dec`;
+                }
+
+                $('#badgePreviaResolucion').text(previa).removeClass('bg-primary').addClass('bg-success');
+            }
+            $('#NumeroResolucion, #FechaEmision, #IdTipoResolucion').on('input change', function () { actualizarPreviaResolucion(); });
+            actualizarPreviaResolucion();
+
+            // 5. SELECT2 Y BYPASS DE CALENDARIO
+            $('.select2-docente').select2({
+                theme: 'bootstrap-5',
+                placeholder: 'Escriba apellido o nombre del docente...',
+                allowClear: true,
+                width: '100%',
+                ajax: {
+                    url: '@Url.Action("BuscarDocentes", "Documentos")',
+                    dataType: 'json',
+                    delay: 200,
+                    data: function (params) { return { term: params.term || '' }; },
+                    processResults: function (data) { return { results: data }; },
+                    cache: true
+                }
+            });
+            $(document).on('focus', '.select2-selection', function () {
+                var $select = $(this).closest('.select2-container').siblings('select');
+                if (!$select.data('select2').isOpen()) { $select.select2('open'); }
+            });
+            $('input[type="date"]').on('keydown', function (e) {
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    var $focusables = $(':input:not([type="hidden"]):not(:disabled), .select2-selection').filter(':visible');
+                    var currentIndex = $focusables.index(this);
+                    var nextIndex = e.shiftKey ? currentIndex - 1 : currentIndex + 1;
+                    if (nextIndex >= 0 && nextIndex < $focusables.length) $focusables.eq(nextIndex).focus();
+                }
+            });
+
+            // 6. VALIDACIÓN EN TIEMPO REAL DE DOCENTES DUPLICADOS
+            function validarDocentesDuplicadosEnTiempoReal() {
+                var seleccionados = [];
+                var duplicado = false;
+                $('.select2-docente:visible').each(function () {
+                    var val = $(this).val();
+                    var $container = $(this).next('.select2-container');
+                    if (val) {
+                        if (seleccionados.includes(val)) { duplicado = true; $container.addClass('is-invalid'); }
+                        else { seleccionados.push(val); $container.removeClass('is-invalid'); }
+                    } else { $container.removeClass('is-invalid'); }
+                });
+                if (duplicado) mostrarAlerta("Un docente no puede ocupar dos cargos simultáneamente.");
+                return duplicado;
+            }
+
+            // 7. REGISTRO DE DOCENTE VIA AJAX CON ASIGNACIÓN INTELIGENTE DE CARGO
+            $('#modalCrearDocente').on('shown.bs.modal', function () {
+                $('#modalDocenteCargoDestino').val('');
+                $('#modalDocenteApellidos').focus();
+            });
+
+            $('#btnGuardarDocenteAjax').on('click', function () {
+                var ape = $('#modalDocenteApellidos').val().trim();
+                var nom = $('#modalDocenteNombres').val().trim();
+                var cargoDestino = $('#modalDocenteCargoDestino').val();
+                var token = $('input[name="__RequestVerificationToken"]').val();
+
+                if (!ape || !nom) {
+                    mostrarAlerta("Complete los nombres y apellidos del docente.");
+                    return;
+                }
+
+                var $btn = $(this);
+                $btn.prop('disabled', true);
+
+                $.ajax({
+                    url: '@Url.Action("CrearDocenteAjax", "Documentos")',
+                    type: 'POST',
+                    data: { __RequestVerificationToken: token, nombres: nom, apellidos: ape },
+                    success: function (res) {
+                        var $targetSelect = null;
+
+                        if (cargoDestino && $('#' + cargoDestino).is(':visible')) {
+                            $targetSelect = $('#' + cargoDestino);
+                        } else {
+                            $('.select2-docente:visible').each(function () {
+                                if (!$(this).val() && !$targetSelect) {
+                                    $targetSelect = $(this);
+                                }
+                            });
+                            if (!$targetSelect) {
+                                $targetSelect = $('.select2-docente:visible').first();
+                            }
+                        }
+
+                        if ($targetSelect && $targetSelect.length > 0) {
+                            $targetSelect.append(new Option(res.text, res.id, true, true)).trigger('change');
+                        }
+
+                        $('#modalCrearDocente').modal('hide');
+                        $('#modalDocenteApellidos, #modalDocenteNombres').val('');
+                        mostrarAlerta("Docente registrado y asignado exitosamente.", "text-bg-success");
+                    },
+                    error: function (err) {
+                        mostrarAlerta(err.responseJSON?.mensaje || "Error al registrar el docente.");
+                    },
+                    complete: function () {
+                        $btn.prop('disabled', false);
+                    }
+                });
+            });
+
+            // 8. DETECCIÓN EN TIEMPO REAL DE ESTUDIANTES EN LA BD
+            function validarEstudianteEnBD($row) {
+                var ape = $row.find('.alumno-apellidos').val().trim();
+                var nom = $row.find('.alumno-nombres').val().trim();
+                var $container = $row.find('.estado-estudiante-bd');
+                if (ape.length < 2 || nom.length < 2) { $container.addClass('d-none').empty(); return; }
+                $.ajax({
+                    url: '@Url.Action("ValidarEstudiante", "Documentos")',
+                    type: 'GET',
+                    data: { nombres: nom, apellidos: ape },
+                    success: function (res) {
+                        if (res && res.existe) { $container.removeClass('d-none').html(`<small class="text-success fw-bold"><i class="bi bi-check-circle me-1"></i>Encontrado en BD (ID: ${res.idEstudiante}) — Se vinculará automáticamente.</small>`); }
+                        else { $container.removeClass('d-none').html(`<small class="text-primary"><i class="bi bi-person-plus me-1"></i>Estudiante nuevo — Se registrará al guardar.</small>`); }
+                    }
+                });
+            }
+            $(document).on('blur', '.alumno-apellidos, .alumno-nombres', function () { validarEstudianteEnBD($(this).closest('.alumno-row')); });
+
+            // 9. REGLAS ASESOR / VOCAL (SOPORTA TRANSICIÓN 2024 Y AMBOS TRÁMITES)
+            function sincronizarVocalYAsesor() {
+                if ($('#IdTipoTramite').val() !== "2") return;
+                if (!$('#AsesorEsVocalPre2024').is(':checked')) return;
+
+                var valVocal = $('#IdDocenteVocal').val();
+                var valAsesor = $('#IdDocenteAsesor').val();
+
+                if (valVocal) {
+                    var textVocal = $('#IdDocenteVocal option:selected').text();
+                    if ($('#IdDocenteAsesor option[value="' + valVocal + '"]').length === 0) {
+                        $('#IdDocenteAsesor').append(new Option(textVocal, valVocal, true, true));
+                    }
+                    $('#IdDocenteAsesor').val(valVocal).trigger('change.select2');
+                } else if (valAsesor) {
+                    var textAsesor = $('#IdDocenteAsesor option:selected').text();
+                    if ($('#IdDocenteVocal option[value="' + valAsesor + '"]').length === 0) {
+                        $('#IdDocenteVocal').append(new Option(textAsesor, valAsesor, true, true));
+                    }
+                    $('#IdDocenteVocal').val(valAsesor).trigger('change.select2');
+                } else {
+                    $('#IdDocenteAsesor').val(null).trigger('change.select2');
+                }
+            }
+
+            function evaluarReglasDocentes(origenEvento) {
+                var tramite = $('#IdTipoTramite').val();
+                var fechaStr = $('#FechaEmision').val();
+                var anio = fechaStr ? parseInt(fechaStr.substring(0, 4)) : 0;
+
+                if (origenEvento === 'FechaEmision' && !usuarioTocoSwitchVocalAsesor) {
+                    if (anio > 0 && anio < 2024) {
+                        $('#AsesorEsVocalPre2024').prop('checked', true);
+                    } else if (anio > 2024) {
+                        $('#AsesorEsVocalPre2024').prop('checked', false);
+                    }
+                }
+
+                var esAsesorVocal = $('#AsesorEsVocalPre2024').is(':checked');
+
+                if (tramite === "1") {
+                    $('#wrapperAsesor').show();
+                    $('#wrapperPresidente, #wrapperSecretario, #wrapperVocal').hide();
+                    $('#wrapperSwitchVocalAsesor').hide();
+                    $('#alertaPre2024').addClass('d-none');
+                } else {
+                    $('#wrapperPresidente, #wrapperSecretario, #wrapperVocal').show();
+                    $('#wrapperSwitchVocalAsesor').show();
+                    if (esAsesorVocal) {
+                        $('#wrapperAsesor').hide();
+                        $('#alertaPre2024').removeClass('d-none');
+                        sincronizarVocalYAsesor();
+                    } else {
+                        $('#wrapperAsesor').show();
+                        $('#alertaPre2024').addClass('d-none');
+                    }
+                }
+            }
+
+            $('#FechaEmision').on('change', function () {
+                evaluarReglasDocentes('FechaEmision');
+            });
+
+            $('#AsesorEsVocalPre2024').on('change', function () {
+                usuarioTocoSwitchVocalAsesor = true;
+                evaluarReglasDocentes('Control');
+            });
+
+            $('#IdTipoTramite').on('change', function () {
+                evaluarReglasDocentes('Control');
+            });
+
+            evaluarReglasDocentes('Init');
+
+            $(document).on('change', '.select2-docente', function () {
+                var idCampo = $(this).attr('id');
+                var tramite = $('#IdTipoTramite').val();
+                var fechaStr = $('#FechaEmision').val();
+                var anio = fechaStr ? parseInt(fechaStr.substring(0, 4)) : 0;
+
+                if ($(this).val()) {
+                    $(this).removeClass('is-invalid');
+                    $(this).next('.select2-container').removeClass('is-invalid');
+                }
+
+                if (tramite === "2" && (anio === 0 || anio <= 2024) && !$('#AsesorEsVocalPre2024').is(':checked')) {
+                    var valAsesor = $('#IdDocenteAsesor').val();
+                    var valVocal = $('#IdDocenteVocal').val();
+                    if (valAsesor && valVocal && valAsesor === valVocal) {
+                        $('#AsesorEsVocalPre2024').prop('checked', true);
+                        evaluarReglasDocentes('AutoDetectado');
+                        mostrarAlerta("Se activó 'Vocal = Asesor' porque el mismo docente ocupa ambos cargos.", "text-bg-primary");
+                        validarDocentesDuplicadosEnTiempoReal();
+                        return;
+                    }
+                }
+
+                if (idCampo === 'IdDocenteVocal') {
+                    sincronizarVocalYAsesor();
+                }
+
+                validarDocentesDuplicadosEnTiempoReal();
+            });
+
+            // 10. GESTIÓN DE ALUMNOS Y NAVEGACIÓN
+            function reindexarAlumnos() {
+                $('#contenedorAlumnos .alumno-row').each(function (index, element) {
+                    $(element).find('input[type="hidden"]').attr('name', `Estudiantes[${index}].IdEstudiante`);
+                    $(element).find('.alumno-apellidos').attr('name', `Estudiantes[${index}].Apellidos`);
+                    $(element).find('.alumno-nombres').attr('name', `Estudiantes[${index}].Nombres`);
+                });
+            }
+
+            function agregarFilaAlumno() {
+                var index = $('#contenedorAlumnos .alumno-row').length;
+                $('#contenedorAlumnos').append(`
+                    <div class="row g-2 align-items-center mb-2 alumno-row fila-activa">
+                        <input type="hidden" name="Estudiantes[${index}].IdEstudiante" value="0" />
+                        <div class="col-md-5"><label class="form-label small mb-1 req">Apellidos</label><input type="text" name="Estudiantes[${index}].Apellidos" class="form-control alumno-apellidos text-uppercase" placeholder="Apellidos completos" required /></div>
+                        <div class="col-md-5"><label class="form-label small mb-1 req">Nombres</label><input type="text" name="Estudiantes[${index}].Nombres" class="form-control alumno-nombres text-uppercase" placeholder="Nombres completos" required /></div>
+                        <div class="col-md-2 text-end pt-3"><button type="button" class="btn btn-outline-danger btn-eliminar-alumno" tabindex="-1" title="Quitar estudiante"><i class="bi bi-trash"></i>Quitar</button></div>
+                        <div class="col-12 estado-estudiante-bd d-none"></div>
+                    </div>`);
+                $('.alumno-row').removeClass('fila-activa');
+                $('#contenedorAlumnos .alumno-row').last().find('.alumno-apellidos').focus();
+            }
+            $('#btnAgregarAlumno').off('click').on('click', function (e) { e.preventDefault(); agregarFilaAlumno(); });
+            $(document).on('click', '.btn-eliminar-alumno', function (e) {
+                e.preventDefault();
+                if ($('#contenedorAlumnos .alumno-row').length > 1) { $(this).closest('.alumno-row').remove(); reindexarAlumnos(); }
+                else { $(this).closest('.alumno-row').find('input[type="text"]').val('').removeClass('is-invalid'); $(this).closest('.alumno-row').find('.estado-estudiante-bd').addClass('d-none').empty(); }
+            });
+
+            $(document).on('keydown', '.alumno-apellidos, .alumno-nombres', function (e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    var $this = $(this);
+                    if ($this.hasClass('alumno-apellidos')) { $this.closest('.alumno-row').find('.alumno-nombres').focus(); }
+                    else if ($this.hasClass('alumno-nombres')) { var $sig = $this.closest('.alumno-row').next('.alumno-row'); if ($sig.length > 0) $sig.find('.alumno-apellidos').focus(); else agregarFilaAlumno(); }
+                }
+            });
+
+            $('#formDocumento').on('keyup keypress', function (e) { if (e.which === 13 && !$(e.target).is('textarea') && !$(e.target).is(':submit')) { e.preventDefault(); return false; } });
+
+            // ATAJO MODAL
+            $(document).on('keydown', function (e) {
+                if (e.key === 'F1' || (e.shiftKey && (e.key === '?' || e.key === '¿'))) { e.preventDefault(); new bootstrap.Modal(document.getElementById('modalAtajosTeclado')).show(); }
+                else if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); $('#formDocumento').submit(); }
+            });
+            $('#btnVerAtajos').on('click', function () { new bootstrap.Modal(document.getElementById('modalAtajosTeclado')).show(); });
+
+            // 11. RECUPERAR NOMBRES DE DOCENTES PRECARGADOS
+            var idsDocentesPrecargados = [];
+            $('.select2-docente').each(function () {
+                var val = $(this).val();
+                if (val) idsDocentesPrecargados.push(val);
+            });
+            if (idsDocentesPrecargados.length > 0) {
+                $.ajax({
+                    url: '@Url.Action("ObtenerNombresDocentesPorIds", "Documentos")',
+                    type: 'GET',
+                    traditional: true,
+                    data: { ids: idsDocentesPrecargados },
+                    success: function (docentes) {
+                        var mapaDocentes = {};
+                        docentes.forEach(function (d) { mapaDocentes[d.id] = d.text; });
+                        $('.select2-docente').each(function () {
+                            var val = $(this).val();
+                            if (val && mapaDocentes[val]) {
+                                $(this).empty().append(new Option(mapaDocentes[val], val, true, true)).trigger('change.select2');
+                            }
+                        });
+                        sincronizarVocalYAsesor();
+                    }
+                });
+            }
+
+            // Limpiar resaltado rojo en tiempo real cuando el usuario escribe o selecciona un valor
+            $(document).on('input change', '#formDocumento input[required], #formDocumento select[required]', function () {
+                if ($(this).val() && $(this).val().trim() !== '') {
+                    $(this).removeClass('is-invalid');
+                }
+            });
+
+            // 12. VALIDACIONES INTEGRALES AL ENVIAR (RESALTA TODOS LOS CAMPOS FALTANTES)
+            $('#formDocumento').on('submit', function (e) {
+                sincronizarVocalYAsesor();
+
+                var errores = [];
+                var primerCampoInvalido = null;
+
+                function marcarInvalido($el, mensaje) {
+                    $el.addClass('is-invalid');
+                    if ($el.hasClass('select2-docente')) {
+                        $el.next('.select2-container').addClass('is-invalid');
+                    }
+                    if (!primerCampoInvalido) {
+                        primerCampoInvalido = $el.hasClass('select2-docente')
+                            ? $el.next('.select2-container')
+                            : $el;
+                    }
+                    if (mensaje && !errores.includes(mensaje)) {
+                        errores.push(mensaje);
+                    }
+                }
+
+                // Limpiar estado previo
+                $('#formDocumento .is-invalid, #formDocumento .select2-container.is-invalid').removeClass('is-invalid');
+
+                // A. Campos obligatorios generales (Nº Resolución, Fecha Emisión, Título Tesis, etc.)
+                $('#formDocumento input[required]:visible, #formDocumento select[required]:visible').not('.alumno-apellidos, .alumno-nombres').each(function () {
+                    var val = ($(this).val() || '').trim();
+                    if (!val) {
+                        marcarInvalido($(this), "Complete todos los campos obligatorios marcados en rojo (*).");
+                    }
+                });
+
+                // B. Coherencia de fechas (Sustentación >= Emisión)
+                if (!validarCoherenciaFechasUI()) {
+                    marcarInvalido($('#FechaSustentacion'), "La fecha de sustentación no puede ser anterior a la fecha de emisión.");
+                }
+
+                // C. Estudiantes: limpiar filas totalmente vacías solo si hay más de una
+                $('#contenedorAlumnos .alumno-row').each(function () {
+                    var ape = $(this).find('.alumno-apellidos').val().trim();
+                    var nom = $(this).find('.alumno-nombres').val().trim();
+                    if (ape === "" && nom === "" && $('#contenedorAlumnos .alumno-row').length > 1) {
+                        $(this).remove();
+                    }
+                });
+
+                var setAlumnos = new Set();
+                $('#contenedorAlumnos .alumno-row').each(function () {
+                    var $ape = $(this).find('.alumno-apellidos');
+                    var $nom = $(this).find('.alumno-nombres');
+                    var ape = $ape.val().trim();
+                    var nom = $nom.val().trim();
+
+                    if (!ape) marcarInvalido($ape, "Complete los apellidos y nombres de todos los tesistas.");
+                    if (!nom) marcarInvalido($nom, "Complete los apellidos y nombres de todos los tesistas.");
+
+                    if (ape && nom) {
+                        var key = ape.toUpperCase() + "|" + nom.toUpperCase();
+                        if (setAlumnos.has(key)) {
+                            marcarInvalido($ape, "Hay estudiantes duplicados en la lista.");
+                            marcarInvalido($nom);
+                        } else {
+                            setAlumnos.add(key);
+                        }
+                    }
+                });
+
+                // D. Docentes requeridos según trámite y regla Vocal = Asesor
+                var tramite = $('#IdTipoTramite').val();
+                var camposDocentesRequeridos = [];
+
+                if (tramite === "1") {
+                    camposDocentesRequeridos = ['#IdDocenteAsesor'];
+                } else {
+                    camposDocentesRequeridos = ['#IdDocentePresidente', '#IdDocenteSecretario', '#IdDocenteVocal'];
+                    if (!$('#AsesorEsVocalPre2024').is(':checked')) {
+                        camposDocentesRequeridos.unshift('#IdDocenteAsesor');
+                    }
+                }
+
+                camposDocentesRequeridos.forEach(function (selector) {
+                    var $sel = $(selector);
+                    if (!$sel.val()) {
+                        marcarInvalido($sel, "Asigne todos los docentes requeridos en la sección 4.");
+                    }
+                });
+
+                // E. Docentes duplicados en distintos cargos
+                if (validarDocentesDuplicadosEnTiempoReal()) {
+                    errores.push("Un docente no puede ocupar dos cargos simultáneamente.");
+                    if (!primerCampoInvalido) {
+                        primerCampoInvalido = $('.select2-container.is-invalid').first();
+                    }
+                }
+
+                // Si hay algún error, detener envío, mostrar resumen en toast y enfocar el primer campo rojo
+                if (errores.length > 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+
+                    var resumen = errores.length === 1
+                        ? errores[0]
+                        : `Se encontraron ${errores.length} observaciones: ${errores[0]}`;
+                    mostrarAlerta(resumen);
+
+                    if (primerCampoInvalido && primerCampoInvalido.length > 0) {
+                        $('html, body').animate({
+                            scrollTop: primerCampoInvalido.offset().top - 140
+                        }, 300);
+                        if (primerCampoInvalido.hasClass('select2-container')) {
+                            primerCampoInvalido.find('.select2-selection').focus();
+                        } else {
+                            primerCampoInvalido.focus();
+                        }
+                    }
+                    return false;
+                }
+
+                reindexarAlumnos();
+                enviandoFormulario = true;
+                localStorage.removeItem(DRAFT_KEY);
+                var $btn = $('#btnGuardar');
+                $btn.addClass('btn-loading').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Guardando documento...');
+            });
+        });
+    </script>
+}

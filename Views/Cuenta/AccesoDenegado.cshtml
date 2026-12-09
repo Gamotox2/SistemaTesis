@@ -1,0 +1,53 @@
+@{
+    ViewData["Title"] = "Acceso Denegado";
+    var rolUsuario = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Sin rol";
+    var nombreUsuario = User.Identity?.Name ?? "Usuario";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0 text-center p-4">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger-subtle text-danger p-4" style="width: 80px; height: 80px;">
+                            <i class="bi bi-shield-lock-fill fs-1"></i>
+                        </span>
+                    </div>
+
+                    <h1 class="h3 fw-bold text-danger mb-2">Acceso Denegado</h1>
+                    <p class="text-muted mb-4">No tiene los permisos requeridos para acceder a este recurso.</p>
+
+                    <div class="alert alert-warning text-start border-start border-warning border-4 p-3 mb-4" role="alert">
+                        <div class="d-flex align-items-start gap-2">
+                            <i class="bi bi-exclamation-triangle-fill fs-5 text-warning flex-shrink-0 mt-1"></i>
+                            <div>
+                                <p class="fw-bold mb-1">Permiso insuficiente para modificar registros</p>
+                                <p class="small text-secondary mb-1">
+                                    Ha iniciado sesión como <strong>@nombreUsuario</strong> con el rol 
+                                    <span class="badge @(rolUsuario == "Admin" ? "badge-rol-admin" : "badge-rol-consulta")">@rolUsuario</span>.
+                                </p>
+                                <p class="small text-secondary mb-0">
+                                    El rol <strong>Consulta</strong> cuenta con permisos exclusivos de búsqueda, visualización y exportación de documentos. Las operaciones de registro, edición y eliminación de resoluciones requieren privilegios de <strong>Administrador (Admin)</strong>.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="small text-muted mb-4">
+                        Si considera que debería tener acceso a esta función, comuníquese con la Secretaría de la Escuela Profesional de Ingeniería Informática para gestionar la actualización de su perfil.
+                    </p>
+
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <a asp-controller="Documentos" asp-action="Index" class="btn btn-primary">
+                            <i class="bi bi-folder2-open me-1"></i>Ir a Gestión de Documentos
+                        </a>
+                        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">
+                            <i class="bi bi-house me-1"></i>Inicio
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

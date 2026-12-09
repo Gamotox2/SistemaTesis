@@ -1,0 +1,293 @@
+@model List<SistemaTesis.Models.DTOs.ReporteFilaDto>
+@{
+    ViewData["Title"] = "Reporte de Resoluciones";
+    var f = (SistemaTesis.Models.DTOs.ReporteFiltroDto)ViewBag.Filtro;
+    bool buscado = ViewBag.Buscado ?? false;
+    string? docenteTexto = ViewBag.DocenteTexto;
+
+    string ClaseCargo(int idCargo) => idCargo switch
+    {
+        1 => "badge-soft badge-tramite-asesor",
+        2 => "badge-soft badge-soft-success",
+        3 => "badge-soft badge-soft-warning",
+        4 => "badge-soft badge-soft-neutral",
+        _ => "badge-soft badge-soft-neutral"
+    };
+}
+
+<style>
+    .select2-container { z-index: 9999 !important; }
+    @@media print {
+        .no-print, header, footer, .navbar { display: none !important; }
+        .table-card { border: none !important; box-shadow: none !important; }
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <!-- ENCABEZADO -->
+    <div class="page-header flex-wrap align-items-center mb-3">
+        <div>
+            <div class="page-eyebrow">
+                <i class="bi bi-bar-chart-line-fill text-primary"></i> Análisis y Reportes
+            </div>
+            <h1 class="page-title">Reporte Ejecutivo de Resoluciones</h1>
+            <p class="page-subtitle">
+                Filtra por docente, cargo académico, rango de años o tipo de resolución y exporta o imprime la nómina oficial.
+            </p>
+        </div>
+
+        @if (buscado && Model.Any())
+        {
+            <div class="page-actions no-print">
+                <a class="btn btn-outline-secondary btn-sm"
+                   asp-action="ExportarCsv"
+                   asp-route-IdDocente="@f.IdDocente"
+                   asp-route-IdCargo="@f.IdCargo"
+                   asp-route-AnioDesde="@f.AnioDesde"
+                   asp-route-AnioHasta="@f.AnioHasta"
+                   asp-route-IdTipoTramite="@f.IdTipoTramite"
+                   asp-route-IdTipoResolucion="@f.IdTipoResolucion"
+                   title="Descargar este reporte en formato CSV compatible con Excel">
+                    <i class="bi bi-file-earmark-spreadsheet text-success"></i>
+                    <span>Exportar CSV</span>
+                </a>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()" title="Imprimir reporte oficial">
+                    <i class="bi bi-printer"></i>
+                    <span>Imprimir</span>
+                </button>
+            </div>
+        }
+    </div>
+
+    <!-- TARJETA DE FILTROS -->
+    <form asp-action="Index" method="get" class="card filter-card no-print shadow-sm border-start border-4 border-primary mb-4" id="formReporte">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-6 col-lg-4">
+                <label for="IdDocente" class="form-label">
+                    <i class="bi bi-person-workspace me-1 text-primary"></i>Docente
+                </label>
+                <select name="IdDocente" id="IdDocente" class="form-select">
+                    @if (f.IdDocente.HasValue && docenteTexto != null)
+                    {
+                        <option value="@f.IdDocente" selected>@docenteTexto</option>
+                    }
+                </select>
+                <div class="form-text">Buscar por apellidos o nombres.</div>
+            </div>
+
+            <div class="col-sm-6 col-md-3 col-lg-2">
+                <label for="IdCargo" class="form-label">Cargo</label>
+                <select name="IdCargo" id="IdCargo" class="form-select">
+                    <option value="">Todos los cargos</option>
+                    <option value="1" selected="@(f.IdCargo == 1)">Asesor</option>
+                    <option value="2" selected="@(f.IdCargo == 2)">Presidente</option>
+                    <option value="3" selected="@(f.IdCargo == 3)">Secretario</option>
+                    <option value="4" selected="@(f.IdCargo == 4)">Vocal</option>
+                </select>
+            </div>
+
+            <div class="col-sm-6 col-md-3 col-lg-2">
+                <label for="AnioDesde" class="form-label">Año Desde</label>
+                <input type="number" id="AnioDesde" name="AnioDesde" value="@f.AnioDesde" class="form-control" placeholder="Ej. 2020" min="1990" max="2100" />
+            </div>
+
+            <div class="col-sm-6 col-md-3 col-lg-2">
+                <label for="AnioHasta" class="form-label">Año Hasta</label>
+                <input type="number" id="AnioHasta" name="AnioHasta" value="@f.AnioHasta" class="form-control" placeholder="Ej. 2026" min="1990" max="2100" />
+            </div>
+
+            <div class="col-sm-6 col-md-3 col-lg-2">
+                <label for="IdTipoTramite" class="form-label">Tipo de Trámite</label>
+                <select name="IdTipoTramite" id="IdTipoTramite" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="1" selected="@(f.IdTipoTramite == 1)">Nombramiento Asesor</option>
+                    <option value="2" selected="@(f.IdTipoTramite == 2)">Nombramiento Jurado</option>
+                </select>
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                <label for="IdTipoResolucion" class="form-label">Tipo de Resolución</label>
+                <select name="IdTipoResolucion" id="IdTipoResolucion" class="form-select">
+                    <option value="">Todas las resoluciones</option>
+                    <option value="1" selected="@(f.IdTipoResolucion == 1)">Resolución Directoral (EPInf)</option>
+                    <option value="2" selected="@(f.IdTipoResolucion == 2)">Resolución de Decanato (FCFYM)</option>
+                </select>
+            </div>
+
+            <div class="col-md-6 col-lg-8">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">
+                        <i class="bi bi-search me-1"></i>Generar Reporte
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-x-circle me-1"></i>Limpiar Filtros
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    @if (buscado)
+    {
+        <div class="table-card shadow-sm">
+            <div class="table-card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="h6 mb-0 text-primary">
+                        <i class="bi bi-clipboard2-check me-1"></i>Resultados del Reporte
+                    </h2>
+                    <p class="mb-0">
+                        <strong>@Model.Count</strong> resolución(es) encontrada(s) bajo los criterios especificados
+                    </p>
+                </div>
+                @if (Model.Any())
+                {
+                    <div class="d-flex flex-wrap gap-2 no-print">
+                        <a class="btn btn-sm btn-outline-secondary"
+                           asp-action="ExportarCsv"
+                           asp-route-IdDocente="@f.IdDocente"
+                           asp-route-IdCargo="@f.IdCargo"
+                           asp-route-AnioDesde="@f.AnioDesde"
+                           asp-route-AnioHasta="@f.AnioHasta"
+                           asp-route-IdTipoTramite="@f.IdTipoTramite"
+                           asp-route-IdTipoResolucion="@f.IdTipoResolucion">
+                            <i class="bi bi-download text-success me-1"></i>Exportar CSV
+                        </a>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">
+                            <i class="bi bi-printer me-1"></i>Imprimir
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <div class="table-responsive report-table-wrap" tabindex="0" role="region" aria-label="Resultados del reporte">
+                <table class="table app-table table-hover align-middle report-table mb-0">
+                    <colgroup>
+                        <col style="width: 17%;" />
+                        <col style="width: 28%;" />
+                        <col style="width: 17%;" />
+                        <col style="width: 11%;" />
+                        <col style="width: 27%;" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th scope="col">Estudiantes</th>
+                            <th scope="col">Título de Tesis</th>
+                            <th scope="col">Nº Resolución</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Docentes y Cargos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="small fw-semibold text-dark clamp-2" title="@item.Alumnos">
+                                            <i class="bi bi-mortarboard text-primary me-1"></i>@item.Alumnos
+                                        </div>
+                                    </td>
+                                    <td class="title-cell">
+                                        <div class="title-text truncate-title" title="@item.Titulo">
+                                            @item.Titulo
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="resolution-code fs-6">@item.NumeroResolucion</span>
+                                    </td>
+                                    <td>
+                                        @if (item.FechaEmision.HasValue)
+                                        {
+                                            <span class="date-cell">
+                                                <i class="bi bi-calendar3 me-1 text-primary"></i>@item.FechaEmision.Value.ToString("dd/MM/yyyy")
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Sin fecha</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (item.Docentes.Any())
+                                        {
+                                            <div class="docente-lista d-flex flex-wrap gap-1">
+                                                @foreach (var d in item.Docentes)
+                                                {
+                                                    bool esFiltrado = f.IdDocente.HasValue && d.IdDocente == f.IdDocente
+                                                                      && (!f.IdCargo.HasValue || d.IdCargo == f.IdCargo);
+                                                    <span class="badge-soft @ClaseCargo(d.IdCargo) @(esFiltrado ? "border-dark fw-bold" : "")" style="font-size: 0.74rem;">
+                                                        <strong>@d.Cargo:</strong> @d.Nombre
+                                                    </span>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Sin docentes asignados</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="5" class="p-0 border-0">
+                                    <div class="empty-state py-5">
+                                        <div class="empty-icon">
+                                            <i class="bi bi-search"></i>
+                                        </div>
+                                        <h3>Sin resultados para este criterio</h3>
+                                        <p>
+                                            No se encontraron resoluciones que coincidan con la combinación de filtros seleccionada. Prueba ampliando el rango de años o retirando filtros específicos.
+                                        </p>
+                                        <a asp-action="Index" class="btn btn-outline-primary btn-sm">
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Restablecer filtros
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        $(function () {
+            var idiomas = {
+                inputTooShort: function () { return 'Escribe al menos 2 letras'; },
+                noResults: function () { return 'Sin resultados'; },
+                searching: function () { return 'Buscando...'; }
+            };
+
+            $('#IdDocente').select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: 'Todos los docentes',
+                allowClear: true,
+                minimumInputLength: 2,
+                language: idiomas,
+                ajax: {
+                    url: '@Url.Action("BuscarDocentes", "Documentos")',
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) { return { term: params.term }; },
+                    processResults: function (data) { return { results: data }; }
+                }
+            });
+
+            $(document).on('select2:open', function () {
+                var campo = document.querySelector('.select2-container--open .select2-search__field');
+                if (campo) campo.focus();
+            });
+        });
+    </script>
+}

@@ -1,0 +1,390 @@
+@model SistemaTesis.Models.DTOs.ConsultaAlumnoResultadoDto
+@{
+    ViewData["Title"] = "Consulta por Alumno";
+    var f = (SistemaTesis.Models.DTOs.ConsultaAlumnoFiltroDto)ViewBag.Filtro;
+    string? estudianteTexto = ViewBag.EstudianteTexto;
+    string? docenteTexto = ViewBag.DocenteTexto;
+    bool alumnoNoEncontrado = ViewBag.AlumnoNoEncontrado ?? false;
+    bool hayFiltroDocente = f.IdDocente.HasValue;
+
+    string ClaseCargo(int idCargo) => idCargo switch
+    {
+        1 => "badge-soft badge-tramite-asesor",
+        2 => "badge-soft badge-soft-success",
+        3 => "badge-soft badge-soft-warning",
+        4 => "badge-soft badge-soft-neutral",
+        _ => "badge-soft badge-soft-neutral"
+    };
+}
+
+<style>
+    .select2-container { z-index: 9999 !important; }
+    @@media print {
+        .no-print, header, footer, .navbar { display: none !important; }
+        .timeline-content { break-inside: avoid; }
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <!-- ENCABEZADO -->
+    <div class="page-header flex-wrap align-items-center mb-3">
+        <div>
+            <div class="page-eyebrow">
+                <i class="bi bi-person-lines-fill text-primary"></i> Consulta Académica
+            </div>
+            <h1 class="page-title">Historial y Trayectoria del Estudiante</h1>
+            <p class="page-subtitle">
+                Revisa la línea de tiempo de resoluciones asociadas a un estudiante, sus jurados evaluadores, asesores y estado de sustentación.
+            </p>
+        </div>
+    </div>
+
+    <!-- TARJETA DE BÚSQUEDA Y FILTROS -->
+    <form asp-action="Index" method="get" class="card filter-card no-print shadow-sm border-start border-4 border-primary mb-4" id="formConsulta">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-6">
+                <label for="IdEstudiante" class="form-label req">
+                    <i class="bi bi-mortarboard me-1 text-primary"></i>Estudiante / Alumno Tesista
+                </label>
+                <select name="IdEstudiante" id="IdEstudiante" class="form-select">
+                    @if (f.IdEstudiante.HasValue && estudianteTexto != null)
+                    {
+                        <option value="@f.IdEstudiante" selected>@estudianteTexto</option>
+                    }
+                </select>
+                <div class="form-text">Escribe al menos 2 letras del apellido o nombre del estudiante.</div>
+            </div>
+
+            <div class="col-sm-6 col-md-4">
+                <label for="IdDocente" class="form-label">
+                    <i class="bi bi-person-workspace me-1 text-primary"></i>Docente <span class="text-muted fw-normal">(opcional)</span>
+                </label>
+                <select name="IdDocente" id="IdDocente" class="form-select">
+                    @if (f.IdDocente.HasValue && docenteTexto != null)
+                    {
+                        <option value="@f.IdDocente" selected>@docenteTexto</option>
+                    }
+                </select>
+                <div class="form-text">Filtrar por participación de un docente específico.</div>
+            </div>
+
+            <div class="col-sm-6 col-md-2">
+                <label for="IdCargo" class="form-label">Cargo</label>
+                <select name="IdCargo" id="IdCargo" class="form-select">
+                    <option value="">Cualquiera</option>
+                    <option value="1" selected="@(f.IdCargo == 1)">Asesor</option>
+                    <option value="2" selected="@(f.IdCargo == 2)">Presidente</option>
+                    <option value="3" selected="@(f.IdCargo == 3)">Secretario</option>
+                    <option value="4" selected="@(f.IdCargo == 4)">Vocal</option>
+                </select>
+            </div>
+
+            <div class="col-12">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">
+                        <i class="bi bi-search me-1"></i>Consultar Trayectoria
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-x-circle me-1"></i>Limpiar
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    @if (!f.IdEstudiante.HasValue)
+    {
+        <div class="surface-card shadow-sm p-4 text-center">
+            <div class="empty-state py-5">
+                <div class="empty-icon">
+                    <i class="bi bi-person-search"></i>
+                </div>
+                <h3>Busca un estudiante para visualizar su trayectoria</h3>
+                <p>
+                    Selecciona a un alumno del buscador superior para explorar su cronología de resoluciones, los nombramientos de asesor, conformación de jurados y sustentaciones registradas.
+                </p>
+            </div>
+        </div>
+    }
+    else if (alumnoNoEncontrado || Model == null)
+    {
+        <div class="alert alert-warning border-start border-4 border-warning shadow-sm" role="alert">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-exclamation-triangle-fill fs-4 text-warning me-3"></i>
+                <div>
+                    <h6 class="alert-heading fw-bold mb-1">Estudiante no encontrado</h6>
+                    <p class="mb-0 small text-dark">No se encontró el alumno seleccionado en el padrón del sistema.</p>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- TARJETA RESUMEN DEL ALUMNO -->
+        <div class="surface-card p-4 mb-4 border-start border-4 border-primary shadow-sm">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                <div>
+                    <div class="page-eyebrow mb-1">
+                        <i class="bi bi-person-badge text-primary"></i> Ficha del Tesista
+                    </div>
+                    <h2 class="h4 fw-bold text-dark mb-1">@Model.NombreCompleto</h2>
+                    <p class="text-muted mb-0 small">
+                        @if (hayFiltroDocente)
+                        {
+                            <span>@Model.Resoluciones.Count de @Model.TotalResolucionesAlumno resolución(es) donde participó el docente filtrado</span>
+                        }
+                        else
+                        {
+                            <span>@Model.TotalResolucionesAlumno resolución(es) registradas en su trayectoria</span>
+                        }
+                    </p>
+                </div>
+                @if (Model.Resoluciones.Any())
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm no-print" onclick="window.print()">
+                        <i class="bi bi-printer me-1"></i>Imprimir Trayectoria
+                    </button>
+                }
+            </div>
+        </div>
+
+        @if (hayFiltroDocente && Model.Resoluciones.Any())
+        {
+            <div class="alert alert-info border-start border-4 border-info py-2 mb-4 shadow-sm" role="alert">
+                <div class="d-flex align-items-center">
+                    <i class="bi bi-info-circle-fill text-info fs-5 me-2"></i>
+                    <div class="small">
+                        <strong>@(docenteTexto ?? "El docente")</strong> participó en
+                        <strong>@Model.Resoluciones.Count</strong> de las @Model.TotalResolucionesAlumno resolución(es) de este alumno
+                        @if (f.IdCargo.HasValue)
+                        {
+                            var nombreCargo = f.IdCargo switch { 1 => "Asesor", 2 => "Presidente", 3 => "Secretario", 4 => "Vocal", _ => "" };
+                            <span> con el cargo de <strong>@nombreCargo</strong></span>
+                        }
+                        . Las filas correspondientes aparecen resaltadas.
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (!Model.Resoluciones.Any())
+        {
+            <div class="surface-card shadow-sm p-4 text-center">
+                <div class="empty-state py-4">
+                    <div class="empty-icon">
+                        <i class="bi bi-file-earmark-x"></i>
+                    </div>
+                    <h3>Sin resoluciones para los filtros aplicados</h3>
+                    @if (hayFiltroDocente)
+                    {
+                        <p>El docente seleccionado no participó en las resoluciones de este estudiante.</p>
+                    }
+                    else
+                    {
+                        <p>Este estudiante no cuenta con resoluciones registradas en el sistema.</p>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <!-- LÍNEA DE TIEMPO VISUAL (TIMELINE) -->
+            <div class="timeline-container">
+                @for (int idx = 0; idx < Model.Resoluciones.Count; idx++)
+                {
+                    var r = Model.Resoluciones[idx];
+                    bool esAsesor = r.TipoTramite.Contains("Asesor", StringComparison.OrdinalIgnoreCase);
+                    bool esSustentada = r.EstadoSustentacion == "Sustentada";
+
+                    string stepClass = esSustentada ? "step-sustentada" : (esAsesor ? "step-asesor" : "step-jurado");
+                    string stepIcon = esAsesor ? "bi-person-check-fill" : (esSustentada ? "bi-mortarboard-fill" : "bi-people-fill");
+
+                    string badgeTramiteClass = esAsesor ? "badge-tramite-asesor" : "badge-tramite-jurado";
+                    string badgeSustClass = esSustentada
+                        ? "badge-sustentada"
+                        : (r.EstadoSustentacion == "Pendiente" ? "badge-pendiente" : "badge-nd");
+
+                    <div class="timeline-step @stepClass">
+                        <!-- Marcador de Hito -->
+                        <div class="timeline-marker" title="Hito @(idx + 1): @r.TipoTramite">
+                            <i class="bi @stepIcon"></i>
+                        </div>
+
+                        <!-- Tarjeta del Hito -->
+                        <div class="timeline-content">
+                            <!-- Cabecera del Hito -->
+                            <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-2 mb-3 gap-2">
+                                <div class="d-flex align-items-center flex-wrap gap-2">
+                                    <span class="resolution-code fs-5">@r.NumeroResolucion</span>
+                                    <span class="badge-soft @badgeTramiteClass">@r.TipoTramite</span>
+                                    <span class="badge-soft badge-soft-neutral">@r.TipoResolucion</span>
+                                </div>
+                                <div class="timeline-date">
+                                    @if (r.FechaEmision.HasValue)
+                                    {
+                                        <span><i class="bi bi-calendar3 me-1 text-primary"></i>Emitida el @r.FechaEmision.Value.ToString("dd/MM/yyyy")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Sin fecha registrada</span>
+                                    }
+                                </div>
+                            </div>
+
+                            <!-- Título de Tesis -->
+                            <div class="mb-3">
+                                <div class="small text-muted fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.05em;">Título de la Tesis</div>
+                                <h3 class="h6 fw-bold text-dark mt-1 mb-2">@r.Titulo</h3>
+
+                                <div class="d-flex flex-wrap gap-2">
+                                    @if (!string.IsNullOrEmpty(r.Modalidad))
+                                    {
+                                        <span class="meta-chip">
+                                            <i class="bi bi-bookmark text-primary"></i>
+                                            <strong>Modalidad:</strong> @r.Modalidad
+                                        </span>
+                                    }
+                                    @if (!string.IsNullOrEmpty(r.Sede))
+                                    {
+                                        <span class="meta-chip">
+                                            <i class="bi bi-geo-alt text-danger"></i>
+                                            <strong>Sede:</strong> @r.Sede
+                                        </span>
+                                    }
+                                    <span class="meta-chip">
+                                        <i class="bi bi-mortarboard text-success"></i>
+                                        <strong>Sustentación:</strong>
+                                        <span class="badge-soft @badgeSustClass ms-1">@r.EstadoSustentacion</span>
+                                        @if (r.FechaSustentacion.HasValue)
+                                        {
+                                            <span class="ms-1">· @r.FechaSustentacion.Value.ToString("dd/MM/yyyy")</span>
+                                        }
+                                        else if (r.AnioSustentacion.HasValue)
+                                        {
+                                            <span class="ms-1">· Año @r.AnioSustentacion</span>
+                                        }
+                                    </span>
+                                </div>
+                            </div>
+
+                            @if (r.Companeros.Any())
+                            {
+                                <div class="mb-3 p-2 bg-light rounded border">
+                                    <small class="text-muted fw-bold d-block mb-1">
+                                        <i class="bi bi-people me-1 text-primary"></i>Compañeros de Tesis (En pareja/grupo):
+                                    </small>
+                                    <div class="small text-dark fw-semibold">
+                                        @string.Join(" · ", r.Companeros)
+                                    </div>
+                                </div>
+                            }
+
+                            <!-- Docentes Asignados -->
+                            @if (r.Docentes.Any())
+                            {
+                                <div>
+                                    <div class="small text-muted fw-bold text-uppercase mb-2" style="font-size: 0.72rem; letter-spacing: 0.05em;">
+                                        <i class="bi bi-person-lines-fill text-primary me-1"></i>Docentes Asignados en esta Resolución
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm app-table align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col" style="width: 170px;">Cargo</th>
+                                                    <th scope="col">Docente</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var d in r.Docentes)
+                                                {
+                                                    bool esFiltrado = hayFiltroDocente && d.IdDocente == f.IdDocente
+                                                                      && (!f.IdCargo.HasValue || d.IdCargo == f.IdCargo);
+                                                    <tr class="@(esFiltrado ? "table-warning fw-bold" : "")">
+                                                        <td><span class="@ClaseCargo(d.IdCargo)">@d.Cargo</span></td>
+                                                        <td>
+                                                            @d.Nombre
+                                                            @if (esFiltrado)
+                                                            {
+                                                                <span class="badge-soft badge-soft-warning ms-2">
+                                                                    <i class="bi bi-funnel-fill me-1"></i>Filtro activo
+                                                                </span>
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="text-muted mb-0 small">Esta resolución no tiene docentes asignados en la base de datos.</p>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@section Scripts {
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        $(function () {
+            var idiomas = {
+                inputTooShort: function () { return 'Escribe al menos 2 letras'; },
+                noResults: function () { return 'Sin resultados'; },
+                searching: function () { return 'Buscando...'; }
+            };
+
+            $('#IdEstudiante').select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: 'Buscar alumno por nombre o apellido...',
+                allowClear: true,
+                minimumInputLength: 2,
+                language: idiomas,
+                ajax: {
+                    url: '@Url.Action("BuscarEstudiantes", "ConsultaAlumno")',
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) { return { term: params.term }; },
+                    processResults: function (data) { return { results: data }; }
+                }
+            });
+
+            $('#IdDocente').select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: 'Todos los docentes',
+                allowClear: true,
+                minimumInputLength: 2,
+                language: idiomas,
+                ajax: {
+                    url: '@Url.Action("BuscarDocentes", "Documentos")',
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) { return { term: params.term }; },
+                    processResults: function (data) { return { results: data }; }
+                }
+            });
+
+            function actualizarCargo() {
+                var hayDocente = !!$('#IdDocente').val();
+                $('#IdCargo').prop('disabled', !hayDocente);
+                if (!hayDocente) $('#IdCargo').val('');
+            }
+            $('#IdDocente').on('change', actualizarCargo);
+            actualizarCargo();
+
+            $(document).on('select2:open', function () {
+                var campo = document.querySelector('.select2-container--open .select2-search__field');
+                if (campo) campo.focus();
+            });
+        });
+    </script>
+}

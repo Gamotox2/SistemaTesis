@@ -1,0 +1,7 @@
+@model string
+@{
+    var iconId = string.IsNullOrWhiteSpace(Model) ? "info" : Model;
+}
+<svg class="icon" aria-hidden="true" focusable="false">
+    <use href="@Url.Content($"~/images/icons.svg#{iconId}")"></use>
+</svg>

@@ -1,0 +1,547 @@
+@model IEnumerable<SistemaTesis.Models.Resolucion>
+
+@{
+    ViewData["Title"] = "Gestión de Resoluciones y Tesis";
+
+    string? filtroResolucion = ViewBag.FiltroResolucion as string;
+    int? anioActual = ViewBag.AnioActual as int?;
+    int? tipoTramiteActual = ViewBag.TipoTramiteActual as int?;
+    string? estadoSustActual = ViewBag.EstadoSustentacionActual as string;
+
+    int paginaActual = ViewBag.PaginaActual ?? 1;
+    int totalPaginas = ViewBag.TotalPaginas ?? 1;
+    int totalRegistros = ViewBag.TotalRegistros ?? 0;
+
+    var alumnosPorTesis = ViewBag.AlumnosPorTesis as Dictionary<int, string> ?? new Dictionary<int, string>();
+    string currentUrl = Context.Request.Path + Context.Request.QueryString;
+
+    bool hayFiltrosActivos = !string.IsNullOrWhiteSpace(filtroResolucion)
+        || (anioActual.HasValue && anioActual.Value > 0)
+        || (tipoTramiteActual.HasValue && tipoTramiteActual.Value > 0)
+        || !string.IsNullOrWhiteSpace(estadoSustActual);
+
+    var esAdmin = User.IsInRole("Admin");
+}
+
+<div class="container-fluid px-0">
+    <!-- CABECERA DE LA PÁGINA -->
+    <div class="page-header flex-wrap align-items-center mb-3">
+        <div>
+            <div class="page-eyebrow">
+                <i class="bi bi-archive-fill text-primary"></i> Módulo Operativo
+            </div>
+            <h1 class="page-title">Gestión de Resoluciones y Tesis</h1>
+            <p class="page-subtitle">
+                Consulta, filtra y gestiona las resoluciones de nombramiento de asesor y jurado emitidas por la Escuela y Decanato.
+            </p>
+        </div>
+
+        <div class="page-actions no-print">
+            <a asp-action="ExportarCsv"
+               asp-route-filtroResolucion="@filtroResolucion"
+               asp-route-anio="@anioActual"
+               asp-route-tipoTramite="@tipoTramiteActual"
+               asp-route-estadoSustentacion="@estadoSustActual"
+               class="btn btn-outline-secondary btn-sm"
+               title="Exportar la lista actual a formato CSV/Excel">
+                <i class="bi bi-file-earmark-spreadsheet text-success"></i>
+                <span>Exportar CSV</span>
+            </a>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()" title="Imprimir listado actual">
+                <i class="bi bi-printer"></i>
+                <span>Imprimir</span>
+            </button>
+            @if (esAdmin)
+            {
+                <a asp-action="Nuevo" asp-route-returnUrl="@currentUrl" class="btn btn-primary btn-sm fw-bold">
+                    <i class="bi bi-plus-circle"></i>
+                    <span>Nueva Resolución</span>
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- TARJETA DE FILTROS AVANZADOS -->
+    <div class="card filter-card no-print shadow-sm border-start border-4 border-primary mb-3">
+        <form method="get" asp-action="Index" class="row g-2 align-items-end">
+            <div class="col-lg-4 col-md-12">
+                <label class="form-label small fw-bold mb-1">
+                    <i class="bi bi-search me-1 text-primary"></i>Buscar
+                </label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text"
+                           name="filtroResolucion"
+                           value="@filtroResolucion"
+                           class="form-control"
+                           placeholder="N° resolución, título, estudiante o docente..." />
+                </div>
+            </div>
+
+            <div class="col-lg-2 col-sm-6">
+                <label class="form-label small fw-bold mb-1">
+                    <i class="bi bi-calendar-event me-1 text-primary"></i>Año de Emisión
+                </label>
+                <input type="number"
+                       name="anio"
+                       value="@anioActual"
+                       class="form-control form-control-sm"
+                       placeholder="Todos los años"
+                       min="1990"
+                       max="2100" />
+            </div>
+
+            <div class="col-lg-2 col-sm-6">
+                <label class="form-label small fw-bold mb-1">
+                    <i class="bi bi-diagram-3 me-1 text-primary"></i>Tipo de Trámite
+                </label>
+                <select name="tipoTramite" class="form-select form-select-sm">
+                    <option value="" selected="@(!tipoTramiteActual.HasValue)">Todos los trámites</option>
+                    <option value="1" selected="@(tipoTramiteActual == 1)">Nombramiento de Asesor</option>
+                    <option value="2" selected="@(tipoTramiteActual == 2)">Nombramiento de Jurado</option>
+                </select>
+            </div>
+
+            <div class="col-lg-2 col-sm-6">
+                <label class="form-label small fw-bold mb-1">
+                    <i class="bi bi-mortarboard me-1 text-primary"></i>Sustentación
+                </label>
+                <select name="estadoSustentacion" class="form-select form-select-sm">
+                    <option value="" selected="@(string.IsNullOrWhiteSpace(estadoSustActual))">Todos los estados</option>
+                    <option value="Sustentada" selected="@(estadoSustActual == "Sustentada")">Sustentada</option>
+                    <option value="Pendiente" selected="@(estadoSustActual == "Pendiente")">Pendiente</option>
+                    <option value="N/D" selected="@(estadoSustActual == "N/D")">N/D (Sin definir)</option>
+                </select>
+            </div>
+
+            <div class="col-lg-2 col-sm-6 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm fw-bold flex-grow-1">
+                    <i class="bi bi-funnel-fill"></i>Filtrar
+                </button>
+                @if (hayFiltrosActivos)
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm" title="Limpiar todos los filtros">
+                        <i class="bi bi-x-circle"></i>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+
+    <!-- TABLA DE RESOLUCIONES -->
+    <div class="table-card shadow-sm">
+        <div class="table-card-header d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="h6 mb-0 text-primary">
+                    <i class="bi bi-list-task me-1"></i>Listado de Resoluciones
+                </h2>
+                <p class="mb-0">
+                    Mostrando página <strong>@paginaActual</strong> de <strong>@totalPaginas</strong>
+                </p>
+            </div>
+            <div>
+                <span class="badge bg-light text-primary border fw-bold px-2 py-1">
+                    @totalRegistros.ToString("N0") registro(s) encontrado(s)
+                </span>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table app-table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 22%;">Resolución y Trámite</th>
+                        <th style="width: 44%;">Tesis y Estudiantes</th>
+                        <th style="width: 16%;">Sustentación</th>
+                        <th style="width: 18%;" class="text-end no-print">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="p-0 border-0">
+                                <div class="empty-state py-5">
+                                    <div class="empty-icon">
+                                        <i class="bi bi-search"></i>
+                                    </div>
+                                    <h3>No se encontraron resoluciones</h3>
+                                    <p>
+                                        No hay registros que coincidan con los criterios de búsqueda seleccionados. Intenta buscar por otros términos o restablecer los filtros.
+                                    </p>
+                                    @if (hayFiltrosActivos)
+                                    {
+                                        <a asp-action="Index" class="btn btn-outline-primary btn-sm">
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Limpiar todos los filtros
+                                        </a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            string estadoSust = string.IsNullOrWhiteSpace(item.Tesis?.EstadoSustentacion)
+                                ? "N/D"
+                                : item.Tesis.EstadoSustentacion;
+
+                            string badgeSustClass = estadoSust == "Sustentada"
+                                ? "badge-sustentada"
+                                : (estadoSust == "Pendiente" ? "badge-pendiente" : "badge-nd");
+
+                            string alumnosTexto = (item.IdTesis.HasValue && alumnosPorTesis.TryGetValue(item.IdTesis.Value, out var al))
+                                ? al
+                                : "Sin estudiantes vinculados";
+
+                            string tramiteBadgeClass = item.IdTipoTramite == 1 ? "badge-tramite-asesor" : "badge-tramite-jurado";
+                            string tramiteTexto = item.IdTipoTramite == 1 ? "Asesor" : "Jurado";
+                            string tramiteIcon = item.IdTipoTramite == 1 ? "bi-person-check" : "bi-people";
+
+                            <tr>
+                                <td>
+                                    <div class="resolution-code fs-6">@item.NumeroResolucion</div>
+                                    <div class="mt-1 d-flex flex-wrap align-items-center gap-1">
+                                        <span class="badge-soft @tramiteBadgeClass">
+                                            <i class="bi @tramiteIcon me-1"></i>@tramiteTexto
+                                        </span>
+                                        @if (item.FechaEmision.HasValue)
+                                        {
+                                            <small class="date-cell">
+                                                <i class="bi bi-calendar3 me-1"></i>@item.FechaEmision.Value.ToString("dd/MM/yyyy")
+                                            </small>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="truncate-title mb-1" title="@(item.Tesis?.Titulo ?? "Sin título registrado")">
+                                        @(item.Tesis?.Titulo ?? "(Sin título registrado)")
+                                    </div>
+                                    <div class="small text-muted d-flex align-items-center gap-1">
+                                        <i class="bi bi-mortarboard text-secondary"></i>
+                                        <span class="text-truncate" style="max-width: 450px;" title="@alumnosTexto">
+                                            @alumnosTexto
+                                        </span>
+                                    </div>
+                                    @if (item.Tesis != null && (item.Tesis.Modalidad != null || item.Tesis.Sede != null))
+                                    {
+                                        <div class="d-flex flex-wrap gap-2 mt-1" style="font-size: 0.74rem;">
+                                            @if (item.Tesis.Modalidad != null)
+                                            {
+                                                <span class="badge bg-light text-dark border">
+                                                    <i class="bi bi-bookmark me-1 text-primary"></i>@item.Tesis.Modalidad.Nombre
+                                                </span>
+                                            }
+                                            @if (item.Tesis.Sede != null)
+                                            {
+                                                <span class="badge bg-light text-dark border">
+                                                    <i class="bi bi-geo-alt me-1 text-danger"></i>@item.Tesis.Sede.NombreSede
+                                                </span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge-soft @badgeSustClass">@estadoSust</span>
+                                    @if (item.Tesis?.FechaSustentacion != null)
+                                    {
+                                        <div class="date-cell mt-1">
+                                            <i class="bi bi-calendar-check me-1"></i>@item.Tesis.FechaSustentacion.Value.ToString("dd/MM/yyyy")
+                                        </div>
+                                    }
+                                </td>
+                                <td class="text-end no-print">
+                                    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary btn-vista-rapida"
+                                                data-id="@item.IdDocumento"
+                                                title="Ver detalle completo de la resolución"
+                                                data-bs-toggle="tooltip">
+                                            <i class="bi bi-eye text-primary"></i>
+                                            <span>Detalle</span>
+                                        </button>
+
+                                        @if (esAdmin)
+                                        {
+                                            <a asp-action="Nuevo"
+                                               asp-route-id="@item.IdDocumento"
+                                               asp-route-returnUrl="@currentUrl"
+                                               class="btn btn-sm btn-outline-primary"
+                                               title="Editar este documento"
+                                               data-bs-toggle="tooltip">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </a>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger btn-eliminar-modal"
+                                                    data-id="@item.IdDocumento"
+                                                    data-resolucion="@item.NumeroResolucion"
+                                                    title="Eliminar este documento"
+                                                    data-bs-toggle="tooltip">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- PAGINACIÓN -->
+    @if (totalPaginas > 1)
+    {
+        int inicio = Math.Max(1, paginaActual - 2);
+        int fin = Math.Min(totalPaginas, paginaActual + 2);
+
+        <nav class="mt-3 no-print" aria-label="Paginación de resoluciones">
+            <ul class="pagination pagination-sm justify-content-center mb-0">
+                <li class="page-item @(paginaActual <= 1 ? "disabled" : "")">
+                    <a class="page-link"
+                       asp-action="Index"
+                       asp-route-filtroResolucion="@filtroResolucion"
+                       asp-route-anio="@anioActual"
+                       asp-route-tipoTramite="@tipoTramiteActual"
+                       asp-route-estadoSustentacion="@estadoSustActual"
+                       asp-route-pagina="@(paginaActual - 1)"
+                       aria-label="Página anterior">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </li>
+
+                @for (int i = inicio; i <= fin; i++)
+                {
+                    <li class="page-item @(i == paginaActual ? "active" : "")">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-filtroResolucion="@filtroResolucion"
+                           asp-route-anio="@anioActual"
+                           asp-route-tipoTramite="@tipoTramiteActual"
+                           asp-route-estadoSustentacion="@estadoSustActual"
+                           asp-route-pagina="@i">@i</a>
+                    </li>
+                }
+
+                <li class="page-item @(paginaActual >= totalPaginas ? "disabled" : "")">
+                    <a class="page-link"
+                       asp-action="Index"
+                       asp-route-filtroResolucion="@filtroResolucion"
+                       asp-route-anio="@anioActual"
+                       asp-route-tipoTramite="@tipoTramiteActual"
+                       asp-route-estadoSustentacion="@estadoSustActual"
+                       asp-route-pagina="@(paginaActual + 1)"
+                       aria-label="Página siguiente">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>
+
+<!-- MODAL DE VISTA RÁPIDA (SOLO LECTURA) -->
+<div class="modal fade" id="modalVistaRapida" tabindex="-1" aria-labelledby="modalVistaRapidaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: var(--st-radius);">
+            <div class="modal-header bg-light py-3 border-bottom">
+                <h6 class="modal-title fw-bold text-primary mb-0" id="modalVistaRapidaLabel">
+                    <i class="bi bi-file-earmark-text-fill me-2"></i>Detalle de Resolución
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4" id="contenidoVistaRapida">
+                <div class="text-center py-5 text-muted">
+                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                    Cargando información del documento...
+                </div>
+            </div>
+            <div class="modal-footer py-2 bg-light border-top">
+                @if (esAdmin)
+                {
+                    <a href="#" id="btnEditarDesdeModal" class="btn btn-primary btn-sm fw-bold">
+                        <i class="bi bi-pencil-square me-1"></i>Editar Documento
+                    </a>
+                }
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (esAdmin)
+{
+    <!-- MODAL CONFIRMAR ELIMINACIÓN -->
+    <div class="modal fade" id="modalConfirmarEliminar" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: var(--st-radius);">
+                <div class="modal-header bg-danger text-white py-3">
+                    <h6 class="modal-title fw-bold mb-0">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>Confirmar Eliminación
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="mb-2">
+                        ¿Está completamente seguro de eliminar la resolución <strong id="textoResolucionEliminar" class="text-danger font-monospace"></strong>?
+                    </p>
+                    <p class="small text-muted mb-0">
+                        Esta operación eliminará permanentemente la resolución y sus asignaciones docentes asociadas de la base de datos.
+                    </p>
+                </div>
+                <div class="modal-footer py-2 bg-light border-top">
+                    <form asp-action="EliminarDocumento" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" id="inputIdEliminar" value="" />
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-danger btn-sm fw-bold">
+                            <i class="bi bi-trash3 me-1"></i>Eliminar Definitivamente
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            function escaparHtml(texto) {
+                return $('<div>').text(texto || '').html();
+            }
+
+            var modalVistaEl = document.getElementById('modalVistaRapida');
+            var modalVista = modalVistaEl ? new bootstrap.Modal(modalVistaEl) : null;
+            var modalEliminarEl = document.getElementById('modalConfirmarEliminar');
+            var modalEliminar = modalEliminarEl ? new bootstrap.Modal(modalEliminarEl) : null;
+            var returnUrlActual = encodeURIComponent('@Html.Raw(currentUrl)');
+            var urlEditarBase = '@Url.Action("Nuevo", "Documentos")';
+
+            $(document).on('click', '.btn-vista-rapida', function () {
+                var idDoc = $(this).data('id');
+                if ($('#btnEditarDesdeModal').length) {
+                    $('#btnEditarDesdeModal').attr('href', `${urlEditarBase}?id=${idDoc}&returnUrl=${returnUrlActual}`);
+                }
+                $('#contenidoVistaRapida').html(`
+                    <div class="text-center py-5 text-muted">
+                        <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                        Cargando información del documento...
+                    </div>`);
+                modalVista.show();
+
+                $.ajax({
+                    url: '@Url.Action("ObtenerDetalleVistaRapidaJson", "Documentos")',
+                    type: 'GET',
+                    data: { id: idDoc },
+                    success: function (d) {
+                        var badgeTramite = d.idTipoTramite === 1
+                            ? '<span class="badge-soft badge-tramite-asesor"><i class="bi bi-person-check me-1"></i>Nombramiento de Asesor</span>'
+                            : '<span class="badge-soft badge-tramite-jurado"><i class="bi bi-people me-1"></i>Nombramiento de Jurado</span>';
+
+                        var badgeSustClass = d.estadoSustentacion === 'Sustentada'
+                            ? 'badge-sustentada'
+                            : (d.estadoSustentacion === 'Pendiente' ? 'badge-pendiente' : 'badge-nd');
+
+                        var listaEstudiantes = (d.estudiantes && d.estudiantes.length > 0)
+                            ? d.estudiantes.map(e => `<li class="mb-1"><i class="bi bi-mortarboard text-primary me-2"></i>${escaparHtml(e)}</li>`).join('')
+                            : '<li class="text-muted"><i class="bi bi-dash-circle me-1"></i>Sin estudiantes registrados</li>';
+
+                        var badgeVocalAsesor = d.asesorEsVocal
+                            ? ' <span class="badge bg-warning text-dark ms-1" style="font-size: 0.7rem;"><i class="bi bi-info-circle me-1"></i>Vocal = Asesor</span>'
+                            : '';
+
+                        var bloqueJurado = d.idTipoTramite === 2
+                            ? `
+                                <div class="col-md-6">
+                                    <div class="small text-muted fw-bold">Presidente del Jurado</div>
+                                    <div class="fw-semibold text-dark">${escaparHtml(d.presidente)}</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="small text-muted fw-bold">Secretario del Jurado</div>
+                                    <div class="fw-semibold text-dark">${escaparHtml(d.secretario)}</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="small text-muted fw-bold">Vocal del Jurado</div>
+                                    <div class="fw-semibold text-dark">${escaparHtml(d.vocal)}</div>
+                                </div>`
+                            : '';
+
+                        $('#contenidoVistaRapida').html(`
+                            <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-3 mb-3 gap-2">
+                                <div>
+                                    <span class="fs-4 fw-bold font-monospace text-primary me-2">${escaparHtml(d.numeroResolucion)}</span>
+                                    ${badgeTramite}
+                                </div>
+                                <div class="small text-muted fw-semibold">
+                                    <i class="bi bi-file-earmark-check me-1"></i>${escaparHtml(d.tipoResolucion)}
+                                </div>
+                            </div>
+
+                            <div class="mb-3 p-3 bg-light rounded-3 border">
+                                <div class="small text-muted fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.05em;">Título de la Tesis</div>
+                                <div class="fw-bold text-dark fs-6 mt-1">${escaparHtml(d.tituloTesis)}</div>
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <div class="small text-muted fw-bold">Fecha de Emisión</div>
+                                    <div class="fw-semibold text-dark"><i class="bi bi-calendar3 me-1 text-primary"></i>${escaparHtml(d.fechaEmision)}</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="small text-muted fw-bold">Modalidad</div>
+                                    <div class="fw-semibold text-dark"><i class="bi bi-bookmark me-1 text-primary"></i>${escaparHtml(d.modalidad)}</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="small text-muted fw-bold">Sede</div>
+                                    <div class="fw-semibold text-dark"><i class="bi bi-geo-alt me-1 text-danger"></i>${escaparHtml(d.sede)}</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="small text-muted fw-bold">Estado de Sustentación</div>
+                                    <div class="mt-1"><span class="badge-soft ${badgeSustClass}">${escaparHtml(d.estadoSustentacion)}</span></div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="small text-muted fw-bold">Fecha de Sustentación</div>
+                                    <div class="fw-semibold text-dark mt-1"><i class="bi bi-calendar-check me-1 text-success"></i>${escaparHtml(d.fechaSustentacion)}</div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="small text-muted fw-bold mb-2">Estudiantes Tesistas</div>
+                                <ul class="list-unstyled mb-0 ps-1">${listaEstudiantes}</ul>
+                            </div>
+
+                            <div class="border-top pt-3">
+                                <div class="small text-primary fw-bold mb-2 text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.05em;">
+                                    <i class="bi bi-people-fill me-1"></i>Docentes Asignados
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <div class="small text-muted fw-bold">Asesor</div>
+                                        <div class="fw-semibold text-dark">${escaparHtml(d.asesor)}${badgeVocalAsesor}</div>
+                                    </div>
+                                    ${bloqueJurado}
+                                </div>
+                            </div>
+                        `);
+                    },
+                    error: function () {
+                        $('#contenidoVistaRapida').html(`
+                            <div class="alert alert-danger mb-0">
+                                <i class="bi bi-exclamation-octagon me-2"></i>No se pudo cargar el detalle del documento. Intente nuevamente.
+                            </div>`);
+                    }
+                });
+            });
+
+            $(document).on('click', '.btn-eliminar-modal', function () {
+                if (!modalEliminar) return;
+                $('#inputIdEliminar').val($(this).data('id'));
+                $('#textoResolucionEliminar').text($(this).data('resolucion'));
+                modalEliminar.show();
+            });
+        });
+    </script>
+}
